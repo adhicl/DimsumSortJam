@@ -2,7 +2,7 @@ missing:
 - profile need to be wired *
 - buy heart -> shop *
 - setup shop tab *
-- setup daily mission + library tab
+- setup daily mission + library tab *
 - rate us window, show rate the game *
 - bundle powerup *
 - bundle booster *
@@ -31,7 +31,7 @@ missing:
 - add hand tutorial *
 - fix level 3 * and 2 *
 - fix level 4 *
-- fix first load to be faster
+- fix first load to be faster *
 - fix disable powerup hint and ???
 - show how to use coin
 - update better end screen per level *
@@ -51,3 +51,12 @@ Hi guys, ijin share game ane yang baru rilis di playstore. Mungkin ada yang tert
 https://play.google.com/store/apps/details?id=com.yourfavoritegamestudio.Jajanan
 
 https://forms.gle/kVfbLkjSgvbh7VBz6
+
+
+
+new updates:
+- update early levels difficulty
+- fix frozen items
+- smaller collection goal
+- update user experience
+- fix coin shop popup

@@ -114,13 +114,14 @@ namespace UI
 
                 int now = MissionCatalog.CurrentCount(entry, _setting);
                 int before = Mathf.Max(0, now - gained);
+                int targetCount = MissionCatalog.TargetFor(entry, _setting);
 
                 var view = Instantiate(rowPrefab, listContent);
                 var row = new Row { Entry = entry, View = view };
                 _rows.Add(row);
 
-                view.Bind(entry.icon, entry.variantIcons, entry.title, before, entry.targetCount,
-                    entry.rewardCoins, () => Claim(row));
+                view.Bind(entry.icon, entry.variantIcons, entry.title, before, targetCount,
+                    MissionCatalog.RewardFor(entry, _setting), () => Claim(row));
                 view.LockClaim();
 
                 // Pop the row in, then run its bar up. Each row starts a beat after the last, so
@@ -130,12 +131,12 @@ namespace UI
                 var seq = DOTween.Sequence().SetLink(view.gameObject);
                 seq.AppendInterval(delay);
                 seq.Append(rt.DOScale(1f, 0.3f).SetEase(Ease.OutBack));
-                seq.AppendCallback(() => view.ShowCount(before, entry.targetCount));
+                seq.AppendCallback(() => view.ShowCount(before, targetCount));
                 seq.AppendCallback(view.LockClaim);
-                seq.Append(view.AnimateCount(before, now, entry.targetCount, fillDuration));
+                seq.Append(view.AnimateCount(before, now, targetCount, fillDuration));
                 seq.AppendCallback(() =>
                 {
-                    if (now >= entry.targetCount)
+                    if (now >= targetCount)
                     {
                         rt.DOPunchScale(Vector3.one * 0.08f, 0.35f, 6, 0.6f).SetLink(view.gameObject);
                         if (SoundController.Instance != null) SoundController.Instance.PlaySuccessClip();
@@ -152,7 +153,8 @@ namespace UI
         private void Claim(Row row)
         {
             if (_leaving) return;
-            int reward = row.Entry.rewardCoins;
+            int reward = MissionCatalog.RewardFor(row.Entry, _setting);
+            int target = MissionCatalog.TargetFor(row.Entry, _setting);
             if (!MissionCatalog.TryClaim(row.Entry, _setting)) return;
 
             if (SoundController.Instance != null) SoundController.Instance.PlayButtonClickClip();
@@ -162,9 +164,18 @@ namespace UI
             RectTransform from = row.View.RewardButton;
             SpawnCoins(from != null ? from : (Transform)row.View.transform, reward);
 
-            // The claim empties the bar; run it back down so the reset is something seen.
-            int target = row.Entry.targetCount;
-            row.View.AnimateCount(target, 0, target, 0.5f).SetDelay(0.3f);
+            // The claim empties the bar; run it back down so the reset is something seen. A first
+            // claim also moves the mission onto its regular goal, so show that once it is empty.
+            int nextTarget = MissionCatalog.TargetFor(row.Entry, _setting);
+            int nextReward = MissionCatalog.RewardFor(row.Entry, _setting);
+            var view = row.View;
+            view.AnimateCount(target, 0, target, 0.5f).SetDelay(0.3f)
+                .OnComplete(() =>
+                {
+                    view.ShowCount(0, nextTarget);
+                    view.SetReward(nextReward);
+                    view.LockClaim();
+                });
         }
 
         private void SpawnCoins(Transform spawnCenter, int reward)

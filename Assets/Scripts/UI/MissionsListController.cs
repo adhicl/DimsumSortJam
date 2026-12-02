@@ -29,8 +29,14 @@ namespace UI
             public Sprite[] variantIcons;
 
             public string title;
-            public int targetCount = 120;
-            public int rewardCoins = 200;
+
+            [Tooltip("The goal and reward until this mission is claimed the first time.")]
+            public int firstTargetCount = 30;
+            public int firstRewardCoins = 30;
+
+            [Tooltip("The goal and reward for every claim after the first.")]
+            public int targetCount = 60;
+            public int rewardCoins = 100;
         }
 
         /// <summary>Raised after a claim changes what is ready, so the tab badge can recount.</summary>
@@ -63,8 +69,9 @@ namespace UI
             foreach (var entry in Missions)
             {
                 var view = Instantiate(itemPrefab, content);
-                view.Bind(entry.icon, entry.variantIcons, entry.title, CurrentCount(entry), entry.targetCount,
-                    entry.rewardCoins, () => OnClaimClicked(entry));
+                view.Bind(entry.icon, entry.variantIcons, entry.title, CurrentCount(entry),
+                    MissionCatalog.TargetFor(entry, gameSetting), MissionCatalog.RewardFor(entry, gameSetting),
+                    () => OnClaimClicked(entry));
             }
         }
 
@@ -77,7 +84,7 @@ namespace UI
             int ready = 0;
             foreach (var entry in Missions)
             {
-                if (CurrentCount(entry) >= entry.targetCount) ready++;
+                if (CurrentCount(entry) >= MissionCatalog.TargetFor(entry, gameSetting)) ready++;
             }
             return ready;
         }

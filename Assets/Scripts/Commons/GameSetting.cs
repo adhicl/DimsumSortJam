@@ -564,6 +564,39 @@ namespace Commons
             missionProgress.RemoveAll(p => p.id == id);
         }
 
+        [Serializable]
+        private class StringList
+        {
+            public List<string> items = new List<string>();
+        }
+
+        /// <summary>
+        /// Missions whose first, smaller goal has been claimed - from then on they ask for the
+        /// regular goal. Keyed by the mission's id (<c>MissionCatalog.MissionId</c>).
+        /// </summary>
+        [SerializeField] private List<string> claimedMissions = new List<string>();
+
+        public bool HasClaimedMission(string id)
+        {
+            return !string.IsNullOrEmpty(id) && claimedMissions.Contains(id);
+        }
+
+        public void MarkMissionClaimed(string id)
+        {
+            if (!string.IsNullOrEmpty(id) && !claimedMissions.Contains(id)) claimedMissions.Add(id);
+        }
+
+        private static List<string> CopyStrings(List<string> source)
+        {
+            var copy = new List<string>();
+            if (source == null) return copy;
+            foreach (var s in source)
+            {
+                if (!string.IsNullOrEmpty(s) && !copy.Contains(s)) copy.Add(s);
+            }
+            return copy;
+        }
+
         private static List<MissionProgress> CopyMissionProgress(List<MissionProgress> source)
         {
             var copy = new List<MissionProgress>();
@@ -608,6 +641,8 @@ namespace Commons
             PlayerPrefs.SetInt("removeAds", removeAds?1:0);
             PlayerPrefs.SetString("missionProgress",
                 JsonUtility.ToJson(new MissionProgressList { items = CopyMissionProgress(missionProgress) }));
+            PlayerPrefs.SetString("claimedMissions",
+                JsonUtility.ToJson(new StringList { items = CopyStrings(claimedMissions) }));
             PlayerPrefs.Save();
 
             OnDataSaved?.Invoke(this);
@@ -648,6 +683,11 @@ namespace Commons
             missionProgress = string.IsNullOrEmpty(savedMissions)
                 ? new List<MissionProgress>()
                 : CopyMissionProgress(JsonUtility.FromJson<MissionProgressList>(savedMissions)?.items);
+
+            var savedClaimed = PlayerPrefs.GetString("claimedMissions", string.Empty);
+            claimedMissions = string.IsNullOrEmpty(savedClaimed)
+                ? new List<string>()
+                : CopyStrings(JsonUtility.FromJson<StringList>(savedClaimed)?.items);
         }
 
         /// <summary>Copies the persisted fields out for upload to Cloud Save.</summary>
@@ -677,7 +717,8 @@ namespace Commons
                 soundMute = soundMute,
                 musicMute = musicMute,
                 removeAds = removeAds,
-                missionProgress = CopyMissionProgress(missionProgress)
+                missionProgress = CopyMissionProgress(missionProgress),
+                claimedMissions = CopyStrings(claimedMissions)
             };
         }
 
@@ -707,6 +748,12 @@ namespace Commons
             // larger count per dish would hand back progress already cashed in. Snapshots from
             // before missions existed carry null, and must not wipe what this device collected.
             if (snapshot.missionProgress != null) missionProgress = CopyMissionProgress(snapshot.missionProgress);
+            // A first goal claimed anywhere stays claimed - merged, so a sync can never offer
+            // the cheap first goal (and its coins) a second time.
+            if (snapshot.claimedMissions != null)
+            {
+                foreach (var id in snapshot.claimedMissions) MarkMissionClaimed(id);
+            }
 
             // Only take a profile the cloud actually has. Snapshots written before profiles
             // existed carry nulls, and applying those would wipe a name the player just chose.
@@ -780,6 +827,7 @@ namespace Commons
             public bool musicMute;
             public bool removeAds;
             public List<MissionProgress> missionProgress;
+            public List<string> claimedMissions;
         }
     }
 

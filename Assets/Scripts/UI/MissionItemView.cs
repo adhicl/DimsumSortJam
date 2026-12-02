@@ -58,6 +58,12 @@ namespace UI
             ShowCount(currentCount, targetCount);
         }
 
+        /// <summary>Changes the coins shown on the badge, e.g. when a first goal gives way to the regular one.</summary>
+        public void SetReward(int rewardCoins)
+        {
+            if (rewardText != null) rewardText.text = $"{rewardCoins}";
+        }
+
         /// <summary>The claim button, so a caller can fly coins out of it.</summary>
         public RectTransform RewardButton => rewardButton != null ? (RectTransform)rewardButton.transform : null;
 

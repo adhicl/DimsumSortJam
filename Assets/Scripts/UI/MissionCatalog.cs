@@ -48,15 +48,40 @@ namespace UI
             return total;
         }
 
+        /// <summary>The key a mission's first claim is saved under: its main icon's sprite name.</summary>
+        public static string MissionId(MissionsListController.MissionEntry entry)
+        {
+            return entry.icon != null ? entry.icon.name : entry.title;
+        }
+
+        /// <summary>True while the mission still offers its smaller first goal.</summary>
+        public static bool IsFirstGoal(MissionsListController.MissionEntry entry, GameSetting setting)
+        {
+            return setting == null || !setting.HasClaimedMission(MissionId(entry));
+        }
+
+        /// <summary>The count the bar has to reach right now - the first goal, then the regular one.</summary>
+        public static int TargetFor(MissionsListController.MissionEntry entry, GameSetting setting)
+        {
+            return IsFirstGoal(entry, setting) ? entry.firstTargetCount : entry.targetCount;
+        }
+
+        /// <summary>The coins the current goal pays.</summary>
+        public static int RewardFor(MissionsListController.MissionEntry entry, GameSetting setting)
+        {
+            return IsFirstGoal(entry, setting) ? entry.firstRewardCoins : entry.rewardCoins;
+        }
+
         /// <summary>
         /// Pays the reward, empties the bar and saves, all at once - split up, a kill between them
         /// could pay twice or wipe the bar without paying. False if the mission is not full.
         /// </summary>
         public static bool TryClaim(MissionsListController.MissionEntry entry, GameSetting setting)
         {
-            if (setting == null || CurrentCount(entry, setting) < entry.targetCount) return false;
+            if (setting == null || CurrentCount(entry, setting) < TargetFor(entry, setting)) return false;
 
-            setting.totalGold += entry.rewardCoins;
+            setting.totalGold += RewardFor(entry, setting);
+            setting.MarkMissionClaimed(MissionId(entry));
             foreach (var sprite in Sprites(entry)) setting.ResetMissionProgress(sprite.name);
             setting.SaveData();
             return true;
