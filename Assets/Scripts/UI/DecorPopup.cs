@@ -70,6 +70,12 @@ namespace UI
 
         private static int _openCount;
 
+        /// <summary>
+        /// Set by Home before opening the shop for a reached <see cref="StarGoal"/>: that item's
+        /// buy button pulses so the player knows where to tap.
+        /// </summary>
+        public static string HighlightNext;
+
         /// <summary>True while a decor popup is on screen.</summary>
         public static bool IsOpen => _openCount > 0;
 
@@ -85,6 +91,7 @@ namespace UI
         {
             _openCount = 0;
             Closed = null;
+            HighlightNext = null;
         }
 
         private void OnDisable()
@@ -106,6 +113,20 @@ namespace UI
             if (completedLabel != null && completedLabel.activeSelf) reveal.Add(completedLabel.transform);
             if (lockedLabel != null && lockedLabel.activeSelf) reveal.Add(lockedLabel.transform);
             UIJuice.PopIn(reveal, revealDelay, revealStagger);
+            HighlightGoal(revealDelay + revealStagger * reveal.Count + 0.3f);
+        }
+
+        // The goal the player saved stars for: its buy button breathes until tapped.
+        private void HighlightGoal(float delay)
+        {
+            string id = HighlightNext;
+            HighlightNext = null;
+            if (string.IsNullOrEmpty(id) || !_rows.TryGetValue(id, out var row) || row == null || row.BuyButton == null) return;
+            Transform button = row.BuyButton;
+            DOTween.Sequence().SetLink(button.gameObject).SetUpdate(true)
+                .AppendInterval(delay)
+                .Append(button.DOPunchScale(Vector3.one * 0.25f, 0.4f, 6, 0.5f))
+                .Append(button.DOScale(1.1f, 0.5f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo));
         }
 
         private DecorCatalog.DecorArea Area => catalog != null ? catalog.CurrentArea(gameSetting) : null;
@@ -135,7 +156,11 @@ namespace UI
             {
                 progressSlider.maxValue = Mathf.Max(1, total);
                 progressSlider.DOKill();
-                if (animate) progressSlider.DOValue(owned, 0.45f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(progressSlider.gameObject);
+                if (animate)
+                {
+                    progressSlider.DOValue(owned, 0.6f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(progressSlider.gameObject);
+                    if (SoundController.Instance != null && owned > progressSlider.value) SoundController.Instance.PlayBarFill();
+                }
                 else progressSlider.value = owned;
             }
             if (progressText != null)
@@ -223,7 +248,12 @@ namespace UI
             int have = gameSetting != null ? gameSetting.totalStars : 0;
             var popup = Instantiate(notEnoughStarsPopup, transform.parent, false);
             popup.gameObject.SetActive(true);
-            popup.Setup(Mathf.Max(1, item.cost - have), item.title, PlayNextLevel);
+            // Playing from here saves stars toward this item: levels chain until it's affordable.
+            popup.Setup(Mathf.Max(1, item.cost - have), item.title, () =>
+            {
+                StarGoal.Set(item);
+                PlayNextLevel();
+            });
             var opener = popup.GetComponent<Popup>();
             if (opener != null) opener.Open();
         }
@@ -237,7 +267,7 @@ namespace UI
             var play = FindFirstObjectByType<PlayButton>();
             if (play != null)
             {
-                play.GoToNextScene();
+                play.StartLevel();
                 return;
             }
             string scene = Settings.GetNextLevelScene(gameSetting.currentLevel, "Game");

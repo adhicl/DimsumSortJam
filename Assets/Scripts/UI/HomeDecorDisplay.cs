@@ -75,6 +75,12 @@ namespace UI
         [SerializeField] private float propStagger = 0.15f;
         [SerializeField] private float startDelay = 0.35f;
 
+        [Header("UI confetti")]
+        [Tooltip("Screen-space confetti shower played over the diorama view on Home when a stage " +
+                 "finishes arriving, so it can't be missed. Spawned under the HomeDioramaView.")]
+        [SerializeField] private GameObject uiConfetti;
+        [SerializeField] private float uiConfettiLife = 4f;
+
         private readonly HashSet<string> _shown = new HashSet<string>();
         private bool _started;
         private bool _revealing;
@@ -96,6 +102,13 @@ namespace UI
             if (!CanServe) return -1f;
             int token = ++_serveToken;
             chef.Play(giveState, 0, 0f);
+            // A cheerful little bounce as the food goes over the counter.
+            Transform t = chef.transform;
+            t.DOKill(true);
+            DOTween.Sequence().SetLink(t.gameObject)
+                .AppendInterval(handOverTime * 0.6f)
+                .Append(t.DOPunchScale(new Vector3(0.06f, 0.1f, 0.06f), 0.4f, 5, 0.6f))
+                .Join(t.DOPunchRotation(new Vector3(0f, 0f, 6f), 0.5f, 5, 0.6f));
             StartCoroutine(BackToCooking(token));
             return handOverTime;
         }
@@ -315,7 +328,8 @@ namespace UI
             if (props.Count > 0)
             {
                 SpawnVfx(finishVfx, centre / props.Count, finishVfxScale);
-                if (SoundController.Instance != null) SoundController.Instance.PlaySuccessClip();
+                SpawnUiConfetti();
+                if (SoundController.Instance != null) SoundController.Instance.PlayDecorComplete();
             }
         }
 
@@ -362,7 +376,29 @@ namespace UI
         private void Landed(Transform prop)
         {
             SpawnVfx(landVfx, prop.position, landVfxScale);
-            if (SoundController.Instance != null) SoundController.Instance.PlayBubbleSoundClips();
+            if (SoundController.Instance != null) SoundController.Instance.PlayDecorLand();
+        }
+
+        private HomeDioramaView _view;
+
+        // Confetti showers down from the top of the diorama view, in the UI so it reads clearly.
+        private void SpawnUiConfetti()
+        {
+            if (uiConfetti == null) return;
+            if (_view == null) _view = FindFirstObjectByType<HomeDioramaView>();
+            if (_view == null) return;
+
+            var rect = (RectTransform)_view.transform;
+            GameObject fx = Instantiate(uiConfetti, rect, false);
+            fx.transform.position = rect.TransformPoint(new Vector3(rect.rect.center.x, rect.rect.yMax, 0f));
+            // The confetti is authored in world units (its scaling ignores the canvas), so size it
+            // to span the view however far the canvas sits from its camera.
+            var first = fx.GetComponentInChildren<ParticleSystem>();
+            float authoredWidth = first != null ? Mathf.Max(0.01f, first.shape.scale.x) : 4f;
+            float viewWidth = rect.rect.width * rect.lossyScale.x;
+            fx.transform.localScale = Vector3.one * (viewWidth * 1.05f / authoredWidth);
+            foreach (var ps in fx.GetComponentsInChildren<ParticleSystem>(true)) ps.Play(false);
+            Destroy(fx, uiConfettiLife);
         }
 
         private static void PlayWhoosh()

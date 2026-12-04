@@ -31,6 +31,14 @@ namespace Controllers
         [Tooltip("Short ticks as a collection count goes up after a win, pitched up as the bar fills.")]
         public AudioClip[] fillTickClips;
 
+        [Header("Decor")]
+        [Tooltip("A decor prop landing in the diorama. Falls back to a bubble.")]
+        public AudioClip[] decorLandClips;
+        [Tooltip("A decor stage finished arriving (with the confetti). Falls back to the success clip.")]
+        public AudioClip decorCompleteClip;
+        [Tooltip("A decor area's progress bar filling up. Different from the collection ticks.")]
+        public AudioClip barFillClip;
+
         private AudioSource _tickSource;
         private float _nextTickAt;
 
@@ -148,6 +156,25 @@ namespace Controllers
             }
             _tickSource.pitch = Mathf.Lerp(0.9f, 1.6f, Mathf.Clamp01(fill));
             _tickSource.PlayOneShot(fillTickClips[Random.Range(0, fillTickClips.Length)]);
+        }
+
+        public void PlayDecorLand()
+        {
+            if (decorLandClips != null && decorLandClips.Length > 0)
+                audioSource.PlayOneShot(decorLandClips[Random.Range(0, decorLandClips.Length)]);
+            else
+                PlayBubbleSoundClips();
+        }
+
+        public void PlayDecorComplete()
+        {
+            if (decorCompleteClip != null) audioSource.PlayOneShot(decorCompleteClip);
+            else PlaySuccessClip();
+        }
+
+        public void PlayBarFill()
+        {
+            if (barFillClip != null) audioSource.PlayOneShot(barFillClip);
         }
 
         public void PlayBasketOpenClip()

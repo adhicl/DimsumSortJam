@@ -25,7 +25,18 @@ namespace UI
             Juice.ScaleJuice.For(this).Pulse(0.05f, 1.2f, 0.8f);
         }
 
+        /// <summary>Home's Play: a plain level, so the player comes back Home after it.</summary>
         public void GoToNextScene()
+        {
+            StarGoal.Clear();
+            StartLevel();
+        }
+
+        /// <summary>
+        /// Starts the next level without touching the <see cref="StarGoal"/> - for the decor
+        /// shop's "play to earn stars", which sets the goal first.
+        /// </summary>
+        public void StartLevel()
         {
             SoundController.Instance.PlayButtonClickClip();
 

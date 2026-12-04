@@ -113,6 +113,22 @@ namespace UI
         }
 
         /// <summary>
+        /// The goal to keep on show between beats: the latest beat already told that still
+        /// holds (not made stale by a purchase since). Null when none does.
+        /// </summary>
+        public Beat PinnedBeat(GameSetting setting)
+        {
+            if (setting == null) return null;
+            Beat pinned = null;
+            foreach (var beat in beats)
+            {
+                if (beat == null || string.IsNullOrEmpty(beat.id) || !setting.HasSeenStory(beat.id)) continue;
+                if (IsCurrent(beat, setting)) pinned = beat;
+            }
+            return pinned;
+        }
+
+        /// <summary>
         /// Whether the decor shop may offer this item yet: true if no beat gates it, or if a beat
         /// that unlocks it has been reached.
         /// </summary>

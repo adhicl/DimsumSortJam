@@ -58,6 +58,10 @@ namespace UI
         [SerializeField] private Seat[] seats;
 
         [Header("Behaviour")]
+        [Tooltip("Degrees the animal rocks side to side while walking.")]
+        [SerializeField] private float waddleAngle = 5f;
+        [Tooltip("Seconds for one left-right-left waddle.")]
+        [SerializeField] private float waddlePeriod = 0.5f;
         [SerializeField] private float walkSpeed = 0.55f;
         [SerializeField] private float turnSpeed = 540f;
         [Tooltip("Gap kept around props when walking.")]
@@ -89,8 +93,10 @@ namespace UI
         private class Visitor
         {
             public GameObject go;
-            public Transform t;
+            public Transform t;       // moves and turns
+            public Transform model;   // the animal inside: wiggles, waddles and squashes
             public Animator animator;
+            public Tween waddle;
             public int prefabIndex;
             public Seat seat;
         }
@@ -166,14 +172,21 @@ namespace UI
             if (options.Count == 0) return null;
 
             int index = options[Random.Range(0, options.Count)];
-            GameObject go = Instantiate(customerPrefabs[index], _crowd);
+            // A plain holder walks and turns; the animal inside it is free to wiggle and waddle
+            // without fighting the movement.
+            var go = new GameObject(customerPrefabs[index].name);
+            go.transform.SetParent(_crowd, false);
+            GameObject model = Instantiate(customerPrefabs[index], go.transform, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
             foreach (var child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = gameObject.layer;
 
             var visitor = new Visitor
             {
                 go = go,
                 t = go.transform,
-                animator = go.GetComponentInChildren<Animator>(),
+                model = model.transform,
+                animator = model.GetComponentInChildren<Animator>(),
                 prefabIndex = index,
             };
             _visitors.Add(visitor);
@@ -243,6 +256,7 @@ namespace UI
             {
                 yield return new WaitForSeconds(handOver);
                 Play(v, Anim.Receive);
+                Happy(v);
                 ShowLove(v);
                 yield return new WaitForSeconds(receiveTime);
             }
@@ -354,7 +368,7 @@ namespace UI
             {
                 // Pose it for a moment (the Animator takes over again next frame) and find the
                 // lowest vertex.
-                sit.SampleAnimation(v.go, sit.length * 0.5f);
+                sit.SampleAnimation(v.animator.gameObject, sit.length * 0.5f);
                 var baked = new Mesh();
                 skin.BakeMesh(baked, true);
                 float lowest = float.MaxValue;
@@ -379,6 +393,7 @@ namespace UI
             List<Vector3> path = FindPath(v.t.position, target) ?? new List<Vector3> { target };
 
             Play(v, Anim.Walk);
+            StartWaddle(v);
             float speed = walkSpeed * Random.Range(0.92f, 1.08f);
             foreach (Vector3 point in path)
             {
@@ -395,6 +410,7 @@ namespace UI
                     yield return null;
                 }
             }
+            StopWaddle(v);
             Play(v, Anim.Idle);
         }
 
@@ -562,6 +578,44 @@ namespace UI
             v.animator.CrossFadeInFixedTime(hash, 0.12f, 0);
         }
 
+        // Sways side to side once: a hello, a goodbye, or a happy shiver.
+        private static void Wiggle(Visitor v, float degrees, float duration)
+        {
+            if (v.model == null) return;
+            v.model.DOKill(true);
+            v.model.DOPunchRotation(new Vector3(0f, 0f, degrees), duration, 6, 0.6f).SetLink(v.go);
+        }
+
+        // Receiving the food: a hop and a happy wiggle.
+        private static void Happy(Visitor v)
+        {
+            if (v.model == null) return;
+            v.model.DOKill(true);
+            DOTween.Sequence().SetLink(v.go)
+                .Append(v.model.DOLocalJump(Vector3.zero, 0.12f, 1, 0.35f))
+                .Join(v.model.DOPunchScale(new Vector3(-0.06f, 0.12f, -0.06f), 0.35f, 4, 0.5f))
+                .Append(v.model.DOPunchRotation(new Vector3(0f, 0f, 14f), 0.6f, 7, 0.6f));
+        }
+
+        // A gentle side-to-side waddle while walking; also starts with a small eager hop.
+        private void StartWaddle(Visitor v)
+        {
+            if (v.model == null) return;
+            StopWaddle(v);
+            v.model.DOPunchScale(new Vector3(-0.04f, 0.08f, -0.04f), 0.25f, 4, 0.5f).SetLink(v.go);
+            v.model.localRotation = Quaternion.Euler(0f, 0f, -waddleAngle);
+            v.waddle = v.model.DOLocalRotate(new Vector3(0f, 0f, waddleAngle), waddlePeriod * 0.5f)
+                .SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetLink(v.go);
+        }
+
+        private static void StopWaddle(Visitor v)
+        {
+            if (v.waddle == null) return;
+            v.waddle.Kill();
+            v.waddle = null;
+            if (v.model != null) v.model.DOLocalRotateQuaternion(Quaternion.identity, 0.15f).SetLink(v.go);
+        }
+
         private IEnumerator PopIn(Visitor v)
         {
             Play(v, Anim.Idle);
@@ -569,11 +623,18 @@ namespace UI
             v.t.localScale = Vector3.zero;
             SpawnVfx(popVfx, v.t.position + Vector3.up * 0.2f, popVfxScale);
             yield return v.t.DOScale(scale, 0.35f).SetEase(Ease.OutBack).SetLink(v.go).WaitForCompletion();
+            // Lands with a squash and a little "hello" wiggle.
+            Wiggle(v, 12f, 0.5f);
+            v.model.DOPunchScale(new Vector3(0.08f, -0.12f, 0.08f), 0.35f, 5, 0.6f).SetLink(v.go);
         }
 
         private IEnumerator PopOut(Visitor v)
         {
             Play(v, Anim.Idle);
+            StopWaddle(v);
+            // A goodbye wiggle before vanishing.
+            Wiggle(v, 14f, 0.45f);
+            yield return new WaitForSeconds(0.35f);
             v.t.DOKill(true);
             SpawnVfx(popVfx, v.t.position + Vector3.up * 0.2f, popVfxScale);
             yield return v.t.DOScale(Vector3.zero, 0.25f).SetEase(Ease.InBack).SetLink(v.go).WaitForCompletion();

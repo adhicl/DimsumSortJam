@@ -1,4 +1,6 @@
+using System.Collections;
 using Commons;
+using Controllers;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -35,6 +37,12 @@ namespace UI
         [Tooltip("Optional: swings gently while coming soon shows.")]
         [SerializeField] private Transform comingSoonSign;
 
+        // The count the bar is showing. A purchase moves it only after the shop has closed and
+        // the decor has landed, so the bar filling is the last beat of buying something.
+        private int _shownOwned = -1;
+        private int _shownArea = -1;
+        private Coroutine _fill;
+
         private void OnEnable()
         {
             DecorCatalog.Changed += Refresh;
@@ -44,6 +52,7 @@ namespace UI
         private void OnDisable()
         {
             DecorCatalog.Changed -= Refresh;
+            _fill = null;
         }
 
         public void Refresh()
@@ -61,13 +70,24 @@ namespace UI
             int shownArea = announceNext ? index + 2 : index + 1;
             if (areaText != null) areaText.text = string.Format(areaFormat, shownArea);
 
+            bool grew = Application.isPlaying && isActiveAndEnabled && index == _shownArea
+                        && _shownOwned >= 0 && owned > _shownOwned && !allDone;
             if (progressSlider != null)
             {
                 progressSlider.gameObject.SetActive(!allDone);
                 progressSlider.maxValue = Mathf.Max(1, total);
-                progressSlider.value = owned;
+                if (!grew && _fill == null) progressSlider.value = owned;
             }
-            if (progressText != null) progressText.text = $"{owned}/{total}";
+            if (grew)
+            {
+                if (_fill == null) _fill = StartCoroutine(FillLater(total));
+            }
+            else if (_fill == null)
+            {
+                _shownOwned = owned;
+                if (progressText != null) progressText.text = $"{owned}/{total}";
+            }
+            _shownArea = index;
             if (completedLabel != null) completedLabel.SetActive(allDone && !announceNext);
 
             if (comingSoon != null) comingSoon.SetActive(announceNext);
@@ -79,6 +99,37 @@ namespace UI
                 }
             }
             SwingSign(announceNext);
+        }
+
+        // Waits for the shop to close and the diorama to finish its reveal, then runs the bar up
+        // with a sweep sound and a pop.
+        private IEnumerator FillLater(int total)
+        {
+            var display = FindFirstObjectByType<HomeDecorDisplay>();
+            yield return new WaitForSeconds(0.2f);
+            while (DecorPopup.IsOpen || (display != null && display.IsRevealing)) yield return null;
+            yield return new WaitForSeconds(0.25f);
+
+            int owned = DecorCatalog.OwnedCount(catalog.CurrentArea(gameSetting), gameSetting);
+            if (progressSlider != null)
+            {
+                if (SoundController.Instance != null) SoundController.Instance.PlayBarFill();
+                progressSlider.DOKill();
+                yield return progressSlider.DOValue(owned, 0.8f).SetEase(Ease.OutCubic)
+                    .SetLink(progressSlider.gameObject).WaitForCompletion();
+            }
+            _shownOwned = owned;
+            if (progressText != null)
+            {
+                progressText.text = $"{owned}/{total}";
+                progressText.transform.DOKill(true);
+                progressText.transform.DOPunchScale(Vector3.one * 0.3f, 0.35f, 6, 0.5f).SetLink(progressText.gameObject);
+            }
+            transform.DOKill(true);
+            transform.DOPunchScale(Vector3.one * 0.06f, 0.35f, 6, 0.5f).SetLink(gameObject);
+            _fill = null;
+            // Something else may have been bought meanwhile, or the area finished.
+            Refresh();
         }
 
         private void SwingSign(bool on)

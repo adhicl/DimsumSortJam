@@ -31,7 +31,8 @@ MonoBehaviour:
     - Shall we earn our first star?
     buttonLabel: Let's start!
     action: 1
-    unlocksDecor: []
+    unlocksDecor:
+    - area1_cart
   - id: setup_cart
     minLevelsWon: 1
     maxLevelsWon: -1

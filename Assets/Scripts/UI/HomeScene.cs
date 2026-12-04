@@ -102,7 +102,26 @@ namespace UI
             Refresh();
             if (RewardFlying) StartCoroutine(FlyReward());
             StartCoroutine(MaybeShowRatePrompt());
+            if (StarGoal.ShopPendingId != null) StartCoroutine(OpenGoalShop());
             InstallJuice();
+        }
+
+        /// <summary>
+        /// Back Home with enough stars for the decor the player was saving for: once the rewards
+        /// have landed, the shop opens with that item's buy button pulsing.
+        /// </summary>
+        private IEnumerator OpenGoalShop()
+        {
+            while (RewardFlying || FindFirstObjectByType<Transition>() != null) yield return null;
+            yield return new WaitForSeconds(0.4f);
+            while (Popup.AnyOpen) yield return null;
+
+            string id = StarGoal.ConsumeShopPending();
+            var area = FindFirstObjectByType<DecorAreaButton>();
+            var button = area != null ? area.GetComponent<Button>() : null;
+            if (string.IsNullOrEmpty(id) || button == null || DecorPopup.IsOpen) yield break;
+            DecorPopup.HighlightNext = id;
+            button.onClick.Invoke();
         }
 
         // Attached from code so the Home scene file is never re-saved for it.

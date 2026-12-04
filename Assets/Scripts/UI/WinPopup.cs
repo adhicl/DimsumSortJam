@@ -68,6 +68,12 @@ namespace UI
         [Tooltip("Seconds the celebration holds before the collection (or the rewards) come in.")]
         [SerializeField] private float celebrationHold = 0.9f;
 
+        [Tooltip("Under the reward rows: progress toward the decor the player is saving stars for. " +
+                 "Hidden when there is no goal.")]
+        [SerializeField] private TextMeshProUGUI goalLabel;
+        [Tooltip("The Continue button's label: reads 'Next Level' while levels chain toward a goal.")]
+        [SerializeField] private TextMeshProUGUI continueLabel;
+
         [Header("Collection")]
         [Tooltip("The middle of the screen during the collection step. Skipped when the level moved no jajanan.")]
         [SerializeField] private CollectionProgressPanel collectionPanel;
@@ -89,6 +95,7 @@ namespace UI
             coinText.text = $"{_shownGold:N0}";
             if (collectionPanel != null) collectionPanel.gameObject.SetActive(false);
             lifeText.text = $"{Settings.GetTimeFormat(_gameSetting.lifeTimer)}";
+            SetupGoal();
             PlayReveal();
         }
 
@@ -186,6 +193,20 @@ namespace UI
             pill.DOPunchScale(Vector3.one * 0.15f, 0.15f, 4, 0.5f).SetLink(gameObject);
         }
 
+        // While saving stars for a decor item: how close this win got, and the button says what's next.
+        private void SetupGoal()
+        {
+            bool chaining = StarGoal.KeepPlaying(_gameSetting);
+            if (continueLabel != null && chaining) continueLabel.text = "Next Level";
+            if (goalLabel == null) return;
+            goalLabel.gameObject.SetActive(StarGoal.Active);
+            if (!StarGoal.Active) return;
+            goalLabel.text = chaining
+                ? $"Stars {_gameSetting.totalStars}/{StarGoal.Cost} for {StarGoal.Title}"
+                : $"Enough stars for {StarGoal.Title}!";
+            goalLabel.transform.localScale = Vector3.zero;
+        }
+
         /// <summary>The gift, the coin and star rows counting up, then the double offer and Continue.</summary>
         private void PlayRewards()
         {
@@ -234,6 +255,11 @@ namespace UI
                     _reveal.Insert(t, icon.DOLocalRotate(new Vector3(0f, 0f, 360f), 0.5f, RotateMode.FastBeyond360).SetEase(Ease.OutCubic));
                 _reveal.InsertCallback(t + 0.2f, () => SoundController.Instance.PlaySuccessClip());
                 _reveal.Insert(t + 0.5f, starRow.DOPunchScale(Vector3.one * 0.2f, 0.3f, 6, 0.6f));
+            }
+
+            if (goalLabel != null && goalLabel.gameObject.activeSelf)
+            {
+                _reveal.Insert(t + 0.6f, goalLabel.transform.DOScale(1f, 0.35f).SetEase(Ease.OutBack));
             }
 
             t += 1.0f;
@@ -365,8 +391,9 @@ namespace UI
         {
             _reveal?.Complete();
             _gameSetting.totalGold += coins;
-            HomeScene.PendingCoins = coins;
-            HomeScene.PendingStars = _stars;
+            // Added up: levels chained toward a star goal all fly in together once Home is reached.
+            HomeScene.PendingCoins += coins;
+            HomeScene.PendingStars += _stars;
 
             foreach (var row in new[] { rewardRow, starRow })
             {
@@ -394,7 +421,11 @@ namespace UI
             if (gate != null) gate.Locked = true;
         }
 
-        /// <summary>Moves the save on one level and goes Home, where the next level is started from.</summary>
+        /// <summary>
+        /// Moves the save on one level and goes Home, where the next level is started from - or,
+        /// while saving stars for a decor item that is still out of reach, straight into the next
+        /// level (lives allowing).
+        /// </summary>
         public static void LoadNextLevel(GameSetting gameSetting)
         {
             gameSetting.currentLevel++;
@@ -404,6 +435,23 @@ namespace UI
 
             RateUsPopup.ArmAfterLevelWin();
             gameSetting.SaveData();
+
+            if (StarGoal.KeepPlaying(gameSetting))
+            {
+                gameSetting.RefreshLives();
+                gameSetting.TryGrantDailyFreeUnlimitedLives();
+                if (gameSetting.CanStartLevel)
+                {
+                    string scene = Settings.GetNextLevelScene(gameSetting.currentLevel, "Game");
+                    Transition.LoadLevel(scene, Settings.TransitionTime, Settings.TransitionColor);
+                    return;
+                }
+                // Out of lives: Home, where the out-of-lives gate takes over. The goal stays.
+            }
+            else if (StarGoal.Active)
+            {
+                StarGoal.Complete();
+            }
             Transition.LoadLevel("Home", Settings.TransitionTime, Settings.TransitionColor);
         }
     }
