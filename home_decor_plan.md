@@ -83,7 +83,8 @@ count), or the last area can never be finished. Add levels or lower prices if it
 
 ## Story (`StoryBook.asset` + `StoryChat` on Home)
 
-Chef Capy talks to the player in a message card under Home's top bar. Each line shows "typing"
+Spirit Bao, the little spirit who watches over the park, talks to the player in a message card
+under Home's top bar, guiding them to build Chef Capy's stall. Each line shows "typing"
 dots and then arrives; tapping the card skips ahead. After the last line a button does the
 beat's action. Lines pause while a popup covers the card.
 
@@ -135,9 +136,12 @@ One or two animal customers visit at a time and pop in and out at the island's f
   spots get boxed in once stools and the bench are out, so they are used only in early stages.
 - Models: `Assets/Prefabs/Scene Objects/Customers/`. Each needs an Animator with the states
   `Idle`, `Walk`, `Receive` and `Sit` (`Customer_Capybara.controller`).
-- [x] Capybara customer: Receive uses its GiveItem clip, Sit uses Idle for now.
-- [ ] Duck and panda customers: the FBX models aren't in the project yet (only their textures).
-- [ ] Sit animation for each animal (sitting currently plays Idle on the seat).
+- [x] Capybara, duck and panda customers, each with Idle, Walk, ReceiveItem and Sit clips.
+  The duck and panda use override controllers (`Customer_Duck/Panda.overrideController`) on
+  the capybara's controller; their matte materials are in `Assets/3D Mesh/Materials`.
+- Sit clips lift the body as if on a chair (~0.27–0.35 above the feet). `HomeCustomers`
+  measures each animal's lift from its sit clip and lowers it onto the seat, so seat spots sit
+  on the seat surface and new animals need no tuning.
 
 To add an area: build its diorama groups, add the area and its items to the catalog, add a
 Piece per item on `HomeDecorDisplay`, then add a row to the tables above and re-check the budget.

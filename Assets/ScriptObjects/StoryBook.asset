@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1fcc1c2b952ac0f4ca8bc81d46faf738, type: 3}
   m_Name: StoryBook
   m_EditorClassIdentifier: Assembly-CSharp::UI.StoryBook
-  speakerName: Chef Capy
-  speakerPortrait: {fileID: 21300000, guid: eea43b1ada65cfc4eb4e0cdf2a0c6e83, type: 3}
+  speakerName: Spirit Bao
+  speakerPortrait: {fileID: 21300000, guid: 26ec078f46830468dad9e61486a181f1, type: 3}
   beats:
   - id: welcome
     minLevelsWon: 0
@@ -22,10 +22,13 @@ MonoBehaviour:
     untilDecor:
     - area1_cart
     messages:
-    - Hi there, welcome to our little corner! I'm so happy you're here.
-    - I just know we'll make this place a big success together.
-    - First, we need to set up our snack cart... but we need to earn some stars for that.
-    - Every level we win earns us a star. Shall we get started?
+    - Oh! A visitor! Welcome to the park. I'm Bao, the little spirit who watches over
+      it.
+    - Chef Capy dreams of opening a snack stall right here. Will you help make it come
+      true?
+    - First, the stall needs a cart. Every level you win gives me a star of magic to
+      build with.
+    - Shall we earn our first star?
     buttonLabel: Let's start!
     action: 1
     unlocksDecor: []
@@ -36,8 +39,8 @@ MonoBehaviour:
     untilDecor:
     - area1_cart
     messages:
-    - Well done! We've earned our first stars.
-    - Stars are how we build up our shop. Let's set up our cart!
+    - You did it! A star, sparkling with magic.
+    - That's enough to bring Chef Capy a cart. Let's set it up!
     buttonLabel: Set up cart
     action: 2
     unlocksDecor:
@@ -51,8 +54,8 @@ MonoBehaviour:
     - area1_stools
     - area1_bench
     messages:
-    - Our cart is open, and customers are already coming!
-    - Some seats would make them stay a while. How about round stools and a bamboo bench?
+    - The cart is open, and look, hungry visitors are already coming!
+    - Let's give them somewhere to sit. Round stools and a bamboo bench, perhaps?
     buttonLabel: Sounds good!
     action: 3
     unlocksDecor:
@@ -68,8 +71,9 @@ MonoBehaviour:
     - area1_cart_upgrade
     - area1_lanterns
     messages:
-    - Look how cosy it's getting! Our regulars love it here.
-    - Let's upgrade our stall and add lanterns and flowers to make it shine. What do you think?
+    - How cosy it's getting! The visitors love Chef Capy's cooking.
+    - 'Let''s make the stall shine: a grand new cart, lanterns and flowers. What do you
+      say?'
     buttonLabel: Let's do it!
     action: 3
     unlocksDecor:
@@ -86,8 +90,9 @@ MonoBehaviour:
     - area1_lanterns
     untilDecor: []
     messages:
-    - Wow, our Warung Corner looks wonderful! Thank you, partner.
-    - A new area is coming soon. Keep winning levels and saving stars until then!
+    - The Warung Corner is complete! Chef Capy has never been happier. Thank you!
+    - A new corner of the park will wake up soon. Keep winning levels and saving stars
+      until then!
     buttonLabel: Yay!
     action: 0
     unlocksDecor: []
