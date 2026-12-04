@@ -20,8 +20,10 @@ with the level count.
   with the win, so killing the app on the win screen keeps them. Each level pays once
   (`GameSetting.TryGrantWinStars`, save key `starredLevel`): replaying a level after quitting on
   the win screen doesn't pay again.
-- **End of a level** (`WinPopup`): "Level N Complete!" with trumpets, confetti and the crown →
-  the collection panel (skipped if the level moved no jajanan) → the rewards (coins and the
+- **End of a level** (`WinPopup`, one screen; the top with the coin pill and the "Level N
+  Complete!" ribbon stays up): confetti → the collection in the middle (`CollectionProgressPanel`;
+  full bars pay their coins into the pill by themselves, then it moves on after a moment; skipped
+  if the level moved no jajanan) → the rewards (coins and the
   star, with the double-coins ad) → always back to **Home**, where the coins and the star fly
   from the middle of the screen into their pills (`HomeScene.FlyReward`). The coins are saved
   when the reward is claimed; Home only animates them. The story and the rate prompt wait for

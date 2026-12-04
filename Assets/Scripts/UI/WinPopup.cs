@@ -11,10 +11,12 @@ using UnityEngine;
 namespace UI
 {
     /// <summary>
-    /// The end of a won level, in three beats:
-    /// 1. Celebration - trumpets, the "Level Complete" ribbon, confetti and the crown.
-    /// 2. Collection - how far the level moved each jajanan (<see cref="CollectionProgressPopup"/>),
-    ///    shown over this screen, which steps back while it is up. Skipped when nothing moved.
+    /// The end of a won level, in three beats. The top - coin pill, trumpets, the "Level N
+    /// Complete!" ribbon and the crown - stays up throughout; the middle changes:
+    /// 1. Celebration - confetti as the ribbon and crown arrive.
+    /// 2. Collection - how far the level moved each jajanan (<see cref="CollectionProgressPanel"/>).
+    ///    Full bars pay out by themselves into the coin pill; it moves on by itself when done.
+    ///    Skipped when nothing moved.
     /// 3. Rewards - the coins and the star, with the double-coins ad offer and Continue.
     /// Claiming pays the coins into the save and goes Home, where <see cref="HomeScene"/> flies
     /// the coins and star into their pills.
@@ -67,8 +69,8 @@ namespace UI
         [SerializeField] private float celebrationHold = 0.9f;
 
         [Header("Collection")]
-        [Tooltip("Shows how far this level moved each jajanan in the collection. Skipped when it moved none.")]
-        [SerializeField] private CollectionProgressPopup collectionPopup;
+        [Tooltip("The middle of the screen during the collection step. Skipped when the level moved no jajanan.")]
+        [SerializeField] private CollectionProgressPanel collectionPanel;
 
         private readonly RewardOffer _offer = new RewardOffer(GameAnalytics.PlacementDoubleReward);
 
@@ -76,13 +78,16 @@ namespace UI
         private Tween _pulse;
         private int _stars;
         private Vector2 _coinRowHome;
+        private int _shownGold;
 
         private void Start()
         {
             _gameSetting = GameController.Instance.GameSetting;
             _stars = GameController.Instance.WinStars;
             if (titleLabel != null) titleLabel.text = $"Level {_gameSetting.currentLevel + 1} Complete!";
-            coinText.text = $"{_gameSetting.totalGold:N0}";
+            _shownGold = _gameSetting.totalGold;
+            coinText.text = $"{_shownGold:N0}";
+            if (collectionPanel != null) collectionPanel.gameObject.SetActive(false);
             lifeText.text = $"{Settings.GetTimeFormat(_gameSetting.lifeTimer)}";
             PlayReveal();
         }
@@ -154,40 +159,31 @@ namespace UI
         private IEnumerator AfterCelebration()
         {
             var gains = GameController.Instance != null ? GameController.Instance.LevelMissionGains : null;
-            if (collectionPopup == null || !collectionPopup.HasProgress(gains))
+            if (collectionPanel != null && collectionPanel.HasProgress(gains))
             {
-                PlayRewards();
-                yield break;
-            }
+                var group = collectionPanel.GetComponent<CanvasGroup>();
+                if (group == null) group = collectionPanel.gameObject.AddComponent<CanvasGroup>();
+                group.alpha = 0f;
+                collectionPanel.gameObject.SetActive(true);
+                group.DOFade(1f, 0.25f).SetLink(gameObject);
 
-            // Step back while the collection is up. The popup's Animator owns the root's alpha and
-            // scale, so it is switched off for the rest of this screen's life.
-            var animator = GetComponent<Animator>();
-            if (animator != null) animator.enabled = false;
-            var group = GetComponent<CanvasGroup>();
-            if (group != null)
-            {
-                group.interactable = false;
-                group.blocksRaycasts = false;
+                yield return collectionPanel.Play(gains, _gameSetting, UI.RewardFly.PillIcon(coinText), AddShownGold);
+
                 yield return group.DOFade(0f, 0.25f).SetLink(gameObject).WaitForCompletion();
+                collectionPanel.gameObject.SetActive(false);
             }
+            PlayRewards();
+        }
 
-            var panel = Instantiate(collectionPopup, transform.parent, false);
-            panel.gameObject.SetActive(true);
-            panel.Setup(gains, () =>
-            {
-                if (this == null) return;
-                if (group != null)
-                {
-                    group.interactable = true;
-                    group.blocksRaycasts = true;
-                    group.DOFade(1f, 0.25f).SetLink(gameObject);
-                }
-                transform.localScale = Vector3.one * 0.9f;
-                transform.DOScale(1f, 0.35f).SetEase(Ease.OutBack).SetLink(gameObject);
-                PlayRewards();
-            });
-            panel.GetComponent<Popup>().Open();
+        // Collection coins landing in the pill. Only the display: they were saved at the payout.
+        private void AddShownGold(int amount)
+        {
+            if (this == null) return;
+            _shownGold += amount;
+            coinText.text = $"{_shownGold:N0}";
+            Transform pill = coinText.transform.parent;
+            pill.DOKill(true);
+            pill.DOPunchScale(Vector3.one * 0.15f, 0.15f, 4, 0.5f).SetLink(gameObject);
         }
 
         /// <summary>The gift, the coin and star rows counting up, then the double offer and Continue.</summary>
@@ -396,29 +392,6 @@ namespace UI
             }
             var gate = buttonDoubleClaim != null ? buttonDoubleClaim.GetComponent<AdRewardButton>() : null;
             if (gate != null) gate.Locked = true;
-        }
-
-        private IEnumerator GoToNextScene()
-        {
-            yield return new WaitForSeconds(1.5f);
-
-            // Hand over to the collection panel when the level moved any jajanan bar; it loads
-            // the next level itself when the player continues. With nothing to show, go on now.
-            var gains = GameController.Instance != null ? GameController.Instance.LevelMissionGains : null;
-            if (collectionPopup != null && collectionPopup.HasProgress(gains))
-            {
-                var panel = Instantiate(collectionPopup, transform.parent, false);
-                panel.gameObject.SetActive(true);
-                GameSetting setting = _gameSetting;
-                panel.Setup(gains, () => LoadNextLevel(setting));
-                panel.GetComponent<Popup>().Open();
-            }
-            else
-            {
-                LoadNextLevel(_gameSetting);
-            }
-
-            GetComponent<Popup>().Close();
         }
 
         /// <summary>Moves the save on one level and goes Home, where the next level is started from.</summary>

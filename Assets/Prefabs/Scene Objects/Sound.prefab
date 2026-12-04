@@ -70,6 +70,15 @@ MonoBehaviour:
   whooshSoundClips:
   - {fileID: 8300000, guid: 3508802b247a66b449ead0cc63c706fd, type: 3}
   - {fileID: 8300000, guid: b1b3950180aa91547a87c2f79619b029, type: 3}
+  unfreezeClip: {fileID: 0}
+  loveClips:
+  - {fileID: 8300000, guid: b55dceeb72015ea419158ef53d66baf4, type: 3}
+  - {fileID: 8300000, guid: acdb6fe8c1b64c347bda4205b2c8e38a, type: 3}
+  - {fileID: 8300000, guid: a50e44a74d0d4474d904d340c784fe6e, type: 3}
+  fillTickClips:
+  - {fileID: 8300000, guid: c20c42cc01dd2c1488526eec10130b26, type: 3}
+  - {fileID: 8300000, guid: 258825578123919408df2995a6ecd9e2, type: 3}
+  - {fileID: 8300000, guid: 20b0220d746fff648a6fb13d035d4dc2, type: 3}
 --- !u!82 &3595985754928394105
 AudioSource:
   m_ObjectHideFlags: 0

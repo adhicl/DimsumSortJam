@@ -89,15 +89,25 @@ namespace UI
             if (rewardButton != null) rewardButton.interactable = readyToClaim;
         }
 
-        /// <summary>Fills the bar from one count to another, for the collection panel after a win.</summary>
-        public Tween AnimateCount(int from, int to, int targetCount, float duration)
+        /// <summary>
+        /// Fills the bar from one count to another, for the collection panel after a win.
+        /// <paramref name="onStep"/> hears each whole number the count passes, e.g. for a tick sound.
+        /// </summary>
+        public Tween AnimateCount(int from, int to, int targetCount, float duration, Action<int> onStep = null)
         {
             float value = from;
+            int lastStep = from;
             ShowCount(from, targetCount);
             return DOTween.To(() => value, v =>
                 {
                     value = v;
                     ShowCount(v, targetCount);
+                    int step = Mathf.FloorToInt(Mathf.Min(v, targetCount));
+                    if (step != lastStep)
+                    {
+                        lastStep = step;
+                        onStep?.Invoke(step);
+                    }
                 }, to, duration)
                 .SetEase(Ease.OutCubic)
                 .SetLink(gameObject);

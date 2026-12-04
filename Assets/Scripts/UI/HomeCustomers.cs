@@ -585,7 +585,7 @@ namespace UI
         // A heart pops up above the customer's head, floats up and fades.
         private void ShowLove(Visitor v)
         {
-            if (SoundController.Instance != null) SoundController.Instance.PlayBubbleSoundClips();
+            if (SoundController.Instance != null) SoundController.Instance.PlayLoveClip();
             if (loveIcon == null) return;
 
             var go = new GameObject("Love");

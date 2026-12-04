@@ -1,7 +1,6 @@
 using System.Collections;
 using Commons;
 using Controllers;
-using DG.Tweening;
 using Ricimi;
 using TMPro;
 using UnityEngine;
@@ -47,6 +46,10 @@ namespace UI
         [SerializeField] private float rewardStartDelay = 0.35f;
         [SerializeField] private float rewardSpread = 170f;
         [SerializeField] private float rewardFlight = 0.7f;
+        [Tooltip("How big the won star pops in, relative to the star pill's icon.")]
+        [SerializeField] private float starSize = 2.6f;
+        [Tooltip("Seconds the star hangs in the middle of the screen before flying to its pill.")]
+        [SerializeField] private float starHold = 0.6f;
 
         /// <summary>
         /// The won level's coins and stars, already added to the save by the win screen and left
@@ -236,23 +239,43 @@ namespace UI
             while (FindFirstObjectByType<Transition>() != null) yield return null;
             yield return new WaitForSeconds(rewardStartDelay);
 
-            Canvas canvas = coinText != null ? coinText.canvas.rootCanvas : null;
-            Image coinIcon = PillIcon(coinText);
-            Image starIcon = PillIcon(starText);
+            var layer = coinText != null ? (RectTransform)coinText.canvas.rootCanvas.transform : null;
+            if (layer != null)
+            {
+                var coins = RewardFly.Options.Coins;
+                coins.maxPieces = maxFlyingCoins;
+                coins.spread = rewardSpread;
+                coins.flight = rewardFlight;
+                // The star is the bigger news: it waits for the coins to land so it has the screen
+                // to itself, pops in large in the middle, holds, then flies to its pill.
+                var stars = RewardFly.Options.Stars;
+                stars.size = starSize;
+                stars.hold = starHold;
+                stars.flight = rewardFlight + 0.1f;
+                stars.spread = rewardSpread;
 
-            if (canvas == null)
-            {
-                _heldCoins = _heldStars = 0;
-            }
-            else
-            {
-                // Coins first, the stars half a second behind them.
-                float left = _heldCoins > 0 ? Burst(canvas, coinIcon, _heldCoins, maxFlyingCoins, 1f, true) : 0f;
+                // Coins first, the stars once the coins have (mostly) landed.
+                float left = 0f;
+                if (_heldCoins > 0)
+                {
+                    if (SoundController.Instance != null) SoundController.Instance.PlayBubbleSoundClips();
+                    left = RewardFly.Burst(layer, RewardFly.PillIcon(coinText), layer.position, _heldCoins, coins, value =>
+                    {
+                        _heldCoins = Mathf.Max(0, _heldCoins - value);
+                        Refresh();
+                    });
+                }
                 if (_heldStars > 0)
                 {
-                    float gap = left > 0f ? 0.5f : 0f;
+                    float gap = left > 0f ? Mathf.Max(0.5f, left - 0.4f) : 0f;
                     yield return new WaitForSeconds(gap);
-                    left = Mathf.Max(left - gap, Burst(canvas, starIcon, _heldStars, 5, 1.5f, false));
+                    if (SoundController.Instance != null) SoundController.Instance.PlayPowerUpClip();
+                    left = Mathf.Max(left - gap, RewardFly.Burst(layer, RewardFly.PillIcon(starText), layer.position, _heldStars, stars, value =>
+                    {
+                        _heldStars = Mathf.Max(0, _heldStars - value);
+                        Refresh();
+                        if (SoundController.Instance != null) SoundController.Instance.PlaySuccessClip();
+                    }));
                 }
                 yield return new WaitForSeconds(left + 0.1f);
             }
@@ -260,71 +283,6 @@ namespace UI
             _heldCoins = _heldStars = 0;
             Refresh();
             RewardFlying = false;
-        }
-
-        // Sends `amount` (split over at most `maxPieces` sprites) from the screen's middle to the
-        // pill icon. Returns how long until the last one lands.
-        private float Burst(Canvas canvas, Image target, int amount, int maxPieces, float size, bool coins)
-        {
-            int pieces = Mathf.Clamp(amount, 1, maxPieces);
-            int each = amount / pieces;
-            int remainder = amount - each * pieces;
-            var root = (RectTransform)canvas.transform;
-            Vector3 to = target != null ? root.InverseTransformPoint(target.transform.position) : Vector3.zero;
-            float iconSize = target != null ? ((RectTransform)target.transform).rect.height : 72f;
-            float last = 0f;
-
-            if (SoundController.Instance != null)
-            {
-                if (coins) SoundController.Instance.PlayBubbleSoundClips();
-                else SoundController.Instance.PlayPowerUpClip();
-            }
-
-            for (int i = 0; i < pieces; i++)
-            {
-                int value = each + (i < remainder ? 1 : 0);
-                var go = new GameObject(coins ? "Reward Coin" : "Reward Star", typeof(RectTransform), typeof(Image));
-                var rt = (RectTransform)go.transform;
-                rt.SetParent(root, false);
-                rt.SetAsLastSibling();
-                rt.sizeDelta = Vector2.one * iconSize * size;
-                var image = go.GetComponent<Image>();
-                image.sprite = target != null ? target.sprite : null;
-                image.preserveAspect = true;
-                image.raycastTarget = false;
-
-                Vector3 scatter = (Vector3)(Random.insideUnitCircle * rewardSpread * (pieces > 1 ? 1f : 0f));
-                rt.localPosition = Vector3.zero;
-                rt.localScale = Vector3.zero;
-
-                float delay = i * (coins ? 0.05f : 0.15f);
-                float hold = coins ? 0.25f : 0.45f;
-                var seq = DOTween.Sequence().SetLink(go);
-                seq.AppendInterval(delay);
-                seq.Append(rt.DOScale(1f, 0.25f).SetEase(Ease.OutBack));
-                seq.Join(rt.DOLocalMove(scatter, 0.3f).SetEase(Ease.OutQuad));
-                if (!coins) seq.Join(rt.DOLocalRotate(new Vector3(0f, 0f, 360f), 0.45f, RotateMode.FastBeyond360));
-                seq.AppendInterval(hold);
-                seq.Append(rt.DOLocalMove(to, rewardFlight).SetEase(Ease.InQuad));
-                seq.Join(rt.DOScale(1f / size, rewardFlight).SetEase(Ease.InQuad));
-                seq.AppendCallback(() =>
-                {
-                    if (coins) _heldCoins = Mathf.Max(0, _heldCoins - value);
-                    else _heldStars = Mathf.Max(0, _heldStars - value);
-                    Refresh();
-                    if (!coins && SoundController.Instance != null) SoundController.Instance.PlaySuccessClip();
-                    Destroy(go);
-                });
-                last = Mathf.Max(last, delay + 0.3f + hold + rewardFlight);
-            }
-            return last;
-        }
-
-        private static Image PillIcon(TMP_Text label)
-        {
-            if (label == null || label.transform.parent == null) return null;
-            Transform icon = label.transform.parent.Find("Icon");
-            return icon != null ? icon.GetComponent<Image>() : null;
         }
     }
 }

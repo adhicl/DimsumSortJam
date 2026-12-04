@@ -7,7 +7,7 @@ namespace UI
     /// <summary>
     /// The jajanan-collection missions, as one asset shared by the Missions tab on Home
     /// (<see cref="MissionsListController"/>) and the collection panel after a win
-    /// (<see cref="CollectionProgressPopup"/>), so the two can never disagree on targets or rewards.
+    /// (<see cref="CollectionProgressPanel"/>), so the two can never disagree on targets or rewards.
     ///
     /// Progress itself lives in the save (<see cref="GameSetting.GetMissionProgress"/>), counted per
     /// dish sprite; a mission's count is the sum over its icon and every variant icon.
