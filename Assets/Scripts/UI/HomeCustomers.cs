@@ -311,20 +311,59 @@ namespace UI
             yield return WalkTo(v, front);
             if (seat.spot == null || !seat.spot.gameObject.activeInHierarchy) { v.seat = null; yield break; }
 
-            // Face the seat, hop on, then turn round to sit facing out.
+            // Face the seat, hop on, turn round, sit. The sit pose raises the body above the
+            // feet as if on a chair, so the animal is lowered by that much to rest on the seat.
             yield return TurnTo(v, Quaternion.LookRotation(Flat(seat.spot.position - v.t.position)));
             yield return v.t.DOJump(seat.spot.position, 0.25f, 1, 0.4f).SetLink(v.go).WaitForCompletion();
             yield return TurnTo(v, Quaternion.LookRotation(Flat(seat.spot.forward)));
+            float lift = SitLift(v);
             Play(v, Anim.Sit);
+            if (lift > 0.001f)
+                yield return v.t.DOMoveY(seat.spot.position.y - lift, 0.15f).SetEase(Ease.OutQuad).SetLink(v.go).WaitForCompletion();
 
             float until = Time.time + Random.Range(sitTime.x, sitTime.y);
             // Stand up early if the bench goes away (decor reset) - the seat would be gone.
             while (Time.time < until && seat.spot != null && seat.spot.gameObject.activeInHierarchy) yield return null;
 
             Play(v, Anim.Idle);
+            v.t.DOKill();
+            v.t.position = new Vector3(v.t.position.x, seat.spot.position.y, v.t.position.z);
             yield return TurnTo(v, Quaternion.LookRotation(Flat(front - v.t.position)));
             yield return v.t.DOJump(front, 0.2f, 1, 0.35f).SetLink(v.go).WaitForCompletion();
             v.seat = null;
+        }
+
+        private readonly Dictionary<int, float> _sitLift = new Dictionary<int, float>();
+
+        // How far the sit pose lifts the body's lowest point above the feet, measured once per
+        // animal from its sit clip. 0 if it has none (sitting then plays Idle on the seat).
+        private float SitLift(Visitor v)
+        {
+            if (_sitLift.TryGetValue(v.prefabIndex, out float cached)) return cached;
+            float lift = 0f;
+            AnimationClip sit = null;
+            if (v.animator != null && v.animator.runtimeAnimatorController != null)
+            {
+                foreach (var clip in v.animator.runtimeAnimatorController.animationClips)
+                {
+                    if (clip != null && clip.name.EndsWith(sitState)) sit = clip;
+                }
+            }
+            var skin = v.go.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (sit != null && skin != null)
+            {
+                // Pose it for a moment (the Animator takes over again next frame) and find the
+                // lowest vertex.
+                sit.SampleAnimation(v.go, sit.length * 0.5f);
+                var baked = new Mesh();
+                skin.BakeMesh(baked, true);
+                float lowest = float.MaxValue;
+                foreach (var vertex in baked.vertices) lowest = Mathf.Min(lowest, skin.transform.TransformPoint(vertex).y);
+                Destroy(baked);
+                if (lowest < float.MaxValue) lift = Mathf.Max(0f, lowest - v.t.position.y);
+            }
+            _sitLift[v.prefabIndex] = lift;
+            return lift;
         }
 
         private Vector3 SeatFront(Seat seat) => seat.approachSpot != null

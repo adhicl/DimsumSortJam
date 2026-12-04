@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Customer_Panda
+  m_Controller: {fileID: 9100000, guid: c1d67bd7fa5b81347a4a09448b49ca00, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: -284287574205841418, guid: 24b497882a3938343bfd88be53c26e2b, type: 3}
+    m_OverrideClip: {fileID: 5264548198499398004, guid: e6d26febd0e7ac748b9b34f963fc4d64, type: 3}
+  - m_OriginalClip: {fileID: 5877157482740590366, guid: 24b497882a3938343bfd88be53c26e2b, type: 3}
+    m_OverrideClip: {fileID: 3719227453341060546, guid: e6d26febd0e7ac748b9b34f963fc4d64, type: 3}
+  - m_OriginalClip: {fileID: 7458113835631978643, guid: 24b497882a3938343bfd88be53c26e2b, type: 3}
+    m_OverrideClip: {fileID: -5562519470392293935, guid: e6d26febd0e7ac748b9b34f963fc4d64, type: 3}
+  - m_OriginalClip: {fileID: 9103909123944627986, guid: 24b497882a3938343bfd88be53c26e2b, type: 3}
+    m_OverrideClip: {fileID: -4563488786034242858, guid: e6d26febd0e7ac748b9b34f963fc4d64, type: 3}

@@ -638,6 +638,8 @@ MonoBehaviour:
   decor: {fileID: 3533787518802926100}
   customerPrefabs:
   - {fileID: 1603737842273550746, guid: 08aeb7a81773f514fbad5248619acc40, type: 3}
+  - {fileID: 3785121402703019935, guid: ef04028d5a16cf548ab4cf15c915d3dc, type: 3}
+  - {fileID: 1356242429376800723, guid: 67568eaa9b96fac47bb4d9c20bfa8c46, type: 3}
   viewCamera: {fileID: 7189971170096440432}
   maxCustomers: 2
   firstVisitDelay: {x: 1, y: 2.5}
