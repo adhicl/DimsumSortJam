@@ -669,6 +669,36 @@ namespace Commons
         /// <summary>Unix ms of the last local save; 0 on a fresh install. Used to order cloud saves.</summary>
         public long SavedAt { get; private set; }
 
+#if UNITY_EDITOR
+        /// <summary>
+        /// Every key <see cref="SaveData"/> writes - keep in step with it. Used by the editor's
+        /// Save Editor window (Tools > Jajanan > Save Editor) to wipe the save.
+        /// </summary>
+        public static readonly string[] EditorSaveKeys =
+        {
+            "savedAt", "currentLevel", "lifeTimer", "totalGold", "totalStars", "totalLife",
+            "unlimitedLivesUntil", "lastFreeUnlimitedDay", "hasRatedGame", "nextRatePromptAt",
+            "nextLifeAt", "playerName", "avatarId", "totalPowerup1", "totalPowerup2",
+            "totalPowerup3", "totalPowerup4", "totalBooster1", "totalBooster2", "totalBooster3",
+            "soundMute", "musicMute", "removeAds", "missionProgress", "claimedMissions",
+            "ownedDecor", "storySeen",
+        };
+
+        /// <summary>Editor only: own or un-own a decor item (the game itself only ever adds).</summary>
+        public void EditorSetDecor(string id, bool owned)
+        {
+            if (owned) MarkDecorOwned(id);
+            else ownedDecor.Remove(id);
+        }
+
+        /// <summary>Editor only: mark a story beat seen or not.</summary>
+        public void EditorSetStorySeen(string id, bool seen)
+        {
+            if (seen) MarkStorySeen(id);
+            else storySeen.Remove(id);
+        }
+#endif
+
         public void SaveData()
         {
             SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
