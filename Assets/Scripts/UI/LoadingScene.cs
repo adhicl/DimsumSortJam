@@ -136,7 +136,7 @@ namespace UI
                     avatarCatalog != null ? avatarCatalog.DefaultId : null);
 
                 string newScene = "Home";
-                if (_gameSetting.currentLevel < 5)
+                if (!GameSetting.StartsFromHome(_gameSetting.currentLevel))
                 {
                     newScene = Settings.GetNextLevelScene(_gameSetting.currentLevel, "Home");
                 }

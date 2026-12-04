@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1fcc1c2b952ac0f4ca8bc81d46faf738, type: 3}
+  m_Name: StoryBook
+  m_EditorClassIdentifier: Assembly-CSharp::UI.StoryBook
+  speakerName: Chef Capy
+  speakerPortrait: {fileID: 21300000, guid: eea43b1ada65cfc4eb4e0cdf2a0c6e83, type: 3}
+  beats:
+  - id: welcome
+    minLevelsWon: 0
+    maxLevelsWon: 0
+    needsDecor: []
+    untilDecor:
+    - area1_cart
+    messages:
+    - Hi there, welcome to our little corner! I'm so happy you're here.
+    - I just know we'll make this place a big success together.
+    - First, we need to set up our snack cart... but we need to earn some stars for that.
+    - Every level we win earns us a star. Shall we get started?
+    buttonLabel: Let's start!
+    action: 1
+    unlocksDecor: []
+  - id: setup_cart
+    minLevelsWon: 1
+    maxLevelsWon: -1
+    needsDecor: []
+    untilDecor:
+    - area1_cart
+    messages:
+    - Well done! We've earned our first stars.
+    - Stars are how we build up our shop. Let's set up our cart!
+    buttonLabel: Set up cart
+    action: 2
+    unlocksDecor:
+    - area1_cart
+  - id: add_seats
+    minLevelsWon: 0
+    maxLevelsWon: -1
+    needsDecor:
+    - area1_cart
+    untilDecor:
+    - area1_stools
+    - area1_bench
+    messages:
+    - Our cart is open, and customers are already coming!
+    - Some seats would make them stay a while. How about round stools and a bamboo bench?
+    buttonLabel: Sounds good!
+    action: 3
+    unlocksDecor:
+    - area1_stools
+    - area1_bench
+  - id: upgrade_stall
+    minLevelsWon: 0
+    maxLevelsWon: -1
+    needsDecor:
+    - area1_stools
+    - area1_bench
+    untilDecor:
+    - area1_cart_upgrade
+    - area1_lanterns
+    messages:
+    - Look how cosy it's getting! Our regulars love it here.
+    - Let's upgrade our stall and add lanterns and flowers to make it shine. What do you think?
+    buttonLabel: Let's do it!
+    action: 3
+    unlocksDecor:
+    - area1_cart_upgrade
+    - area1_lanterns
+  - id: area1_done
+    minLevelsWon: 0
+    maxLevelsWon: -1
+    needsDecor:
+    - area1_cart
+    - area1_stools
+    - area1_bench
+    - area1_cart_upgrade
+    - area1_lanterns
+    untilDecor: []
+    messages:
+    - Wow, our Warung Corner looks wonderful! Thank you, partner.
+    - A new area is coming soon. Keep winning levels and saving stars until then!
+    buttonLabel: Yay!
+    action: 0
+    unlocksDecor: []

@@ -81,5 +81,63 @@ count), or the last area can never be finished. Add levels or lower prices if it
   follows the chef, placed by `smokeOffset` in the spot's space. An idle chef walks over before
   the cart lands; a cooking chef waits for the new cart and hops onto it.
 
+## Story (`StoryBook.asset` + `StoryChat` on Home)
+
+Chef Capy talks to the player in a message card under Home's top bar. Each line shows "typing"
+dots and then arrives; tapping the card skips ahead. After the last line a button does the
+beat's action. Lines pause while a popup covers the card.
+
+**Edit everything in `Assets/ScriptObjects/StoryBook.asset`** (Inspector): the speaker's name
+and portrait, then a list of beats. A beat is told once, the first time Home finds it due, and
+is saved as seen when its button is pressed.
+
+| Field | Meaning |
+|---|---|
+| `id` | Save key. Never rename after release. |
+| `minLevelsWon` / `maxLevelsWon` | Levels won needed (max -1 = no limit). |
+| `needsDecor` | All of these must be owned. |
+| `untilDecor` | Skipped once all of these are owned (old news). |
+| `messages` | Lines, shown one after another. |
+| `buttonLabel`, `action` | `Close`, `PlayNextLevel`, `OpenDecor`, or `OpenDecorOrPlay` (opens the shop if something on offer is affordable, otherwise plays the next level). |
+| `unlocksDecor` | Decor offered in the shop once this beat's conditions hold. Decor no beat mentions is always offered: the normal flow, used after the story. |
+
+Area 1 story:
+
+| # | Beat id | When | Says (short) | Button | Unlocks |
+|---|---|---|---|---|---|
+| 1 | `welcome` | 0 levels won, no cart | Welcome! We need a cart, so let's earn stars | Let's start! → next level | — |
+| 2 | `setup_cart` | 1+ levels won, no cart | First stars! Let's set up our cart | Set up cart → shop | Basic cart |
+| 3 | `add_seats` | owns cart, stools/bench not both owned | Customers are coming; how about seats? | Sounds good! → shop or play | Stools, bench |
+| 4 | `upgrade_stall` | owns stools + bench, upgrade/lanterns not both owned | Let's upgrade the stall and add lanterns | Let's do it! → shop or play | Deluxe cart, lanterns |
+| 5 | `area1_done` | owns all 5 | Wonderful! New area coming soon | Yay! | — |
+
+- **Flow change:** new players start on **Home**, not straight in Tutorial 1, so the welcome can
+  play. Winning level 1 also returns to Home for the cart beat. The tutorial chain (straight
+  from one tutorial to the next) now starts at level 2. See `GameSetting.TutorialChainStart`
+  and `StartsFromHome`.
+- While the story still has decor locked, the decor shop shows "Win levels to unlock new decor
+  for Chef Capy!".
+- Old saves fall into the right beat by what they own; e.g. Level 25 with no decor gets
+  `setup_cart`.
+
+## Customers (`HomeCustomers` on the diorama root)
+
+One or two animal customers visit at a time and pop in and out at the island's front edges.
+
+| Decor owned | What customers do |
+|---|---|
+| Nothing (land only) | Stroll between a few spots, look around, leave |
+| A cart (chef cooking) | Walk to `Order Spot`, bob while ordering; the chef plays GiveItem, the customer plays Receive and a pink heart floats up (bubble sound); then leave |
+| Bench | After ordering, usually (75%) sit on a free bench seat (`Seat 1`/`Seat 2` under the bench mesh) for 4–7 s, then leave |
+
+- Spots live under `Customer Spots` (entries, stroll points, order spot). Customers walk around
+  whatever props are out, using their bounds, and only pick spots they can reach. Some side
+  spots get boxed in once stools and the bench are out, so they are used only in early stages.
+- Models: `Assets/Prefabs/Scene Objects/Customers/`. Each needs an Animator with the states
+  `Idle`, `Walk`, `Receive` and `Sit` (`Customer_Capybara.controller`).
+- [x] Capybara customer: Receive uses its GiveItem clip, Sit uses Idle for now.
+- [ ] Duck and panda customers: the FBX models aren't in the project yet (only their textures).
+- [ ] Sit animation for each animal (sitting currently plays Idle on the seat).
+
 To add an area: build its diorama groups, add the area and its items to the catalog, add a
 Piece per item on `HomeDecorDisplay`, then add a row to the tables above and re-check the budget.

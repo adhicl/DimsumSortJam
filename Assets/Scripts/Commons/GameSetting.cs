@@ -71,6 +71,17 @@ namespace Commons
         public const int StarsPerWin = 1;
 
         /// <summary>
+        /// Levels below 5 are tutorials that chain straight into each other, skipping Home - but
+        /// only from this level on. Before it the player starts on Home, where the story
+        /// (<c>UI.StoryBook</c>) welcomes them before level 1 and has them set up the cart after it.
+        /// </summary>
+        public const int TutorialChainStart = 2;
+        public const int TutorialLevels = 5;
+
+        /// <summary>Whether the level at this index is started from Home rather than chained from the last tutorial.</summary>
+        public static bool StartsFromHome(int level) => level < TutorialChainStart || level >= TutorialLevels;
+
+        /// <summary>
         /// Stars owed to a save made before stars existed: one win's worth for every level
         /// already finished (<paramref name="level"/> is the level index being played next).
         /// </summary>
@@ -616,6 +627,22 @@ namespace Commons
             if (!string.IsNullOrEmpty(id) && !ownedDecor.Contains(id)) ownedDecor.Add(id);
         }
 
+        /// <summary>
+        /// Story beats the player has finished, keyed by <c>StoryBook.Beat.id</c>. Only ever grows,
+        /// so a beat is told once.
+        /// </summary>
+        [SerializeField] private List<string> storySeen = new List<string>();
+
+        public bool HasSeenStory(string id)
+        {
+            return !string.IsNullOrEmpty(id) && storySeen.Contains(id);
+        }
+
+        public void MarkStorySeen(string id)
+        {
+            if (!string.IsNullOrEmpty(id) && !storySeen.Contains(id)) storySeen.Add(id);
+        }
+
         private static List<string> CopyStrings(List<string> source)
         {
             var copy = new List<string>();
@@ -676,6 +703,8 @@ namespace Commons
                 JsonUtility.ToJson(new StringList { items = CopyStrings(claimedMissions) }));
             PlayerPrefs.SetString("ownedDecor",
                 JsonUtility.ToJson(new StringList { items = CopyStrings(ownedDecor) }));
+            PlayerPrefs.SetString("storySeen",
+                JsonUtility.ToJson(new StringList { items = CopyStrings(storySeen) }));
             PlayerPrefs.Save();
 
             OnDataSaved?.Invoke(this);
@@ -730,6 +759,11 @@ namespace Commons
             ownedDecor = string.IsNullOrEmpty(savedDecor)
                 ? new List<string>()
                 : CopyStrings(JsonUtility.FromJson<StringList>(savedDecor)?.items);
+
+            var savedStory = PlayerPrefs.GetString("storySeen", string.Empty);
+            storySeen = string.IsNullOrEmpty(savedStory)
+                ? new List<string>()
+                : CopyStrings(JsonUtility.FromJson<StringList>(savedStory)?.items);
         }
 
         /// <summary>Copies the persisted fields out for upload to Cloud Save.</summary>
@@ -763,7 +797,8 @@ namespace Commons
                 removeAds = removeAds,
                 missionProgress = CopyMissionProgress(missionProgress),
                 claimedMissions = CopyStrings(claimedMissions),
-                ownedDecor = CopyStrings(ownedDecor)
+                ownedDecor = CopyStrings(ownedDecor),
+                storySeen = CopyStrings(storySeen)
             };
         }
 
@@ -810,6 +845,11 @@ namespace Commons
             if (snapshot.ownedDecor != null)
             {
                 foreach (var id in snapshot.ownedDecor) MarkDecorOwned(id);
+            }
+            // A beat told on any device isn't told again - merged the same way.
+            if (snapshot.storySeen != null)
+            {
+                foreach (var id in snapshot.storySeen) MarkStorySeen(id);
             }
 
             // Only take a profile the cloud actually has. Snapshots written before profiles
@@ -889,6 +929,7 @@ namespace Commons
             public List<MissionProgress> missionProgress;
             public List<string> claimedMissions;
             public List<string> ownedDecor;
+            public List<string> storySeen;
         }
     }
 

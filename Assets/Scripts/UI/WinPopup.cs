@@ -322,7 +322,7 @@ namespace UI
             gameSetting.currentLevelData = gameSetting.allLevelData[gameSetting.currentLevel];
 
             string newScene = "Home";
-            if (gameSetting.currentLevel < 5)
+            if (!GameSetting.StartsFromHome(gameSetting.currentLevel))
             {
                 newScene = Settings.GetNextLevelScene(gameSetting.currentLevel, "Home");
             }

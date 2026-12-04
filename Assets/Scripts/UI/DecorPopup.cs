@@ -40,6 +40,11 @@ namespace UI
         [Tooltip("Shown in place of the goals once the area is fully decorated.")]
         [SerializeField] private GameObject completedLabel;
 
+        [Tooltip("Optional: decor the story hasn't reached yet stays out of the shop.")]
+        [SerializeField] private StoryBook story;
+        [Tooltip("Shown in place of the goals while everything left is still locked by the story.")]
+        [SerializeField] private GameObject lockedLabel;
+
         [Tooltip("Pieces above the goals that pop in first when the popup opens (progress card, divider).")]
         [SerializeField] private Transform[] revealFirst;
 
@@ -99,6 +104,7 @@ namespace UI
             if (revealFirst != null) foreach (var t in revealFirst) if (t != null) reveal.Add(t);
             reveal.AddRange(added);
             if (completedLabel != null && completedLabel.activeSelf) reveal.Add(completedLabel.transform);
+            if (lockedLabel != null && lockedLabel.activeSelf) reveal.Add(lockedLabel.transform);
             UIJuice.PopIn(reveal, revealDelay, revealStagger);
         }
 
@@ -107,6 +113,12 @@ namespace UI
         private bool IsOwned(DecorCatalog.DecorItem item)
         {
             return gameSetting != null && gameSetting.HasDecor(item.id);
+        }
+
+        // Unbought and not held back by the story.
+        private bool IsOffered(DecorCatalog.DecorItem item)
+        {
+            return !IsOwned(item) && (story == null || story.IsDecorUnlocked(item.id, gameSetting));
         }
 
         /// <summary>Title, progress bar and the completed label.</summary>
@@ -132,6 +144,7 @@ namespace UI
                 if (animate) ScaleJuice.For(progressText).Punch(0.25f, 0.35f);
             }
             if (completedLabel != null) completedLabel.SetActive(owned >= total);
+            if (lockedLabel != null) lockedLabel.SetActive(owned < total && !area.items.Exists(IsOffered));
         }
 
         /// <summary>
@@ -149,7 +162,7 @@ namespace UI
             foreach (var item in area.items)
             {
                 if (due.Count >= visibleGoals) break;
-                if (!IsOwned(item)) due.Add(item);
+                if (IsOffered(item)) due.Add(item);
             }
 
             var dueIds = new HashSet<string>();
@@ -179,6 +192,7 @@ namespace UI
                 row.Bind(item, false, canAfford, () => OnBuyClicked(captured));
             }
             if (completedLabel != null) completedLabel.transform.SetAsLastSibling();
+            if (lockedLabel != null) lockedLabel.transform.SetAsLastSibling();
         }
 
         private void OnBuyClicked(DecorCatalog.DecorItem item)
