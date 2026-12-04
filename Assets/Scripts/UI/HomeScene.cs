@@ -12,6 +12,7 @@ namespace UI
         public GameSetting _gameSetting;
 
         [SerializeField] private TextMeshProUGUI coinText;
+        [SerializeField] private TextMeshProUGUI starText;
         [SerializeField] private TextMeshProUGUI lifeText;
 
         [Tooltip("The ∞ glyph over the heart. Shown only while an unlimited-lives window runs.")]
@@ -77,6 +78,9 @@ namespace UI
             // The coin pill pops whenever gold changes (a shop purchase, a claimed mission).
             if (coinText != null)
                 Juice.UIJuice.PunchOnChange(coinText, coinText.transform.parent, 0.18f);
+            // Likewise the star pill, when decor is bought.
+            if (starText != null)
+                Juice.UIJuice.PunchOnChange(starText, starText.transform.parent, 0.18f);
 
             Juice.HomeJuice.Install(FindFirstObjectByType<Pagination.PagedRect>());
         }
@@ -171,6 +175,7 @@ namespace UI
             _gameSetting.RefreshLives();
 
             if (coinText != null) coinText.text = _gameSetting.totalGold.ToString("N0");
+            if (starText != null) starText.text = _gameSetting.totalStars.ToString("N0");
 
             var remaining = _gameSetting.UnlimitedLivesRemaining;
             bool unlimited = remaining > System.TimeSpan.Zero;

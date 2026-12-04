@@ -62,6 +62,20 @@ namespace Commons
         public int totalLife;
         public int totalGold;
 
+        /// <summary>
+        /// Stars: earned by winning levels (<see cref="StarsPerWin"/> each), spent on home decor.
+        /// </summary>
+        public int totalStars;
+
+        /// <summary>Stars handed out for each level won.</summary>
+        public const int StarsPerWin = 1;
+
+        /// <summary>
+        /// Stars owed to a save made before stars existed: one win's worth for every level
+        /// already finished (<paramref name="level"/> is the level index being played next).
+        /// </summary>
+        public static int StarsForFinishedLevels(int level) => Math.Max(0, level) * StarsPerWin;
+
         /// <summary>The player's display name. Empty until <see cref="EnsureProfile"/> fills it in.</summary>
         public string playerName = string.Empty;
 
@@ -586,6 +600,22 @@ namespace Commons
             if (!string.IsNullOrEmpty(id) && !claimedMissions.Contains(id)) claimedMissions.Add(id);
         }
 
+        /// <summary>
+        /// Home decor the player has bought, keyed by <c>DecorCatalog.DecorItem.id</c>. Only ever
+        /// grows: decor is a one-off purchase, never consumed.
+        /// </summary>
+        [SerializeField] private List<string> ownedDecor = new List<string>();
+
+        public bool HasDecor(string id)
+        {
+            return !string.IsNullOrEmpty(id) && ownedDecor.Contains(id);
+        }
+
+        public void MarkDecorOwned(string id)
+        {
+            if (!string.IsNullOrEmpty(id) && !ownedDecor.Contains(id)) ownedDecor.Add(id);
+        }
+
         private static List<string> CopyStrings(List<string> source)
         {
             var copy = new List<string>();
@@ -619,6 +649,7 @@ namespace Commons
             PlayerPrefs.SetInt("currentLevel", currentLevel);
             PlayerPrefs.SetFloat("lifeTimer", lifeTimer);
             PlayerPrefs.SetInt("totalGold", totalGold);
+            PlayerPrefs.SetInt("totalStars", totalStars);
             PlayerPrefs.SetInt("totalLife", totalLife);
             PlayerPrefs.SetString("unlimitedLivesUntil",
                 unlimitedLivesUntil.ToString(CultureInfo.InvariantCulture));
@@ -643,6 +674,8 @@ namespace Commons
                 JsonUtility.ToJson(new MissionProgressList { items = CopyMissionProgress(missionProgress) }));
             PlayerPrefs.SetString("claimedMissions",
                 JsonUtility.ToJson(new StringList { items = CopyStrings(claimedMissions) }));
+            PlayerPrefs.SetString("ownedDecor",
+                JsonUtility.ToJson(new StringList { items = CopyStrings(ownedDecor) }));
             PlayerPrefs.Save();
 
             OnDataSaved?.Invoke(this);
@@ -655,6 +688,10 @@ namespace Commons
             currentLevel = PlayerPrefs.GetInt("currentLevel", 0);
             lifeTimer = PlayerPrefs.GetFloat("lifeTimer", 15f);
             totalGold = PlayerPrefs.GetInt("totalGold", 100);
+            // A save from before stars existed has no key yet: back-pay the levels it finished.
+            totalStars = PlayerPrefs.HasKey("totalStars")
+                ? PlayerPrefs.GetInt("totalStars", 0)
+                : StarsForFinishedLevels(currentLevel);
             // Clamped, not just defaulted: saves written before lives were capped hold values
             // far above MaxLife, and an uncapped counter makes the whole life economy a no-op.
             totalLife = Math.Min(PlayerPrefs.GetInt("totalLife", MaxLife), MaxLife);
@@ -688,6 +725,11 @@ namespace Commons
             claimedMissions = string.IsNullOrEmpty(savedClaimed)
                 ? new List<string>()
                 : CopyStrings(JsonUtility.FromJson<StringList>(savedClaimed)?.items);
+
+            var savedDecor = PlayerPrefs.GetString("ownedDecor", string.Empty);
+            ownedDecor = string.IsNullOrEmpty(savedDecor)
+                ? new List<string>()
+                : CopyStrings(JsonUtility.FromJson<StringList>(savedDecor)?.items);
         }
 
         /// <summary>Copies the persisted fields out for upload to Cloud Save.</summary>
@@ -699,6 +741,8 @@ namespace Commons
                 currentLevel = currentLevel,
                 lifeTimer = lifeTimer,
                 totalGold = totalGold,
+                totalStars = totalStars,
+                hasStars = true,
                 totalLife = totalLife,
                 unlimitedLivesUntil = unlimitedLivesUntil,
                 lastFreeUnlimitedDay = lastFreeUnlimitedDay,
@@ -718,7 +762,8 @@ namespace Commons
                 musicMute = musicMute,
                 removeAds = removeAds,
                 missionProgress = CopyMissionProgress(missionProgress),
-                claimedMissions = CopyStrings(claimedMissions)
+                claimedMissions = CopyStrings(claimedMissions),
+                ownedDecor = CopyStrings(ownedDecor)
             };
         }
 
@@ -733,6 +778,12 @@ namespace Commons
             currentLevel = snapshot.currentLevel;
             lifeTimer = snapshot.lifeTimer;
             totalGold = snapshot.totalGold;
+            // Wholesale like the gold, since a level win and a decor purchase each move stars
+            // together with the rest of the save. A snapshot uploaded before stars existed
+            // carries none: back-pay the levels it finished, as LoadData does.
+            totalStars = snapshot.hasStars
+                ? snapshot.totalStars
+                : StarsForFinishedLevels(snapshot.currentLevel);
             totalLife = snapshot.totalLife;
             totalPowerup1 = snapshot.totalPowerup1;
             totalPowerup2 = snapshot.totalPowerup2;
@@ -753,6 +804,12 @@ namespace Commons
             if (snapshot.claimedMissions != null)
             {
                 foreach (var id in snapshot.claimedMissions) MarkMissionClaimed(id);
+            }
+            // Decor bought on any device stays bought - merged, so a sync never takes away
+            // something the player paid for.
+            if (snapshot.ownedDecor != null)
+            {
+                foreach (var id in snapshot.ownedDecor) MarkDecorOwned(id);
             }
 
             // Only take a profile the cloud actually has. Snapshots written before profiles
@@ -809,6 +866,9 @@ namespace Commons
             public float lifeTimer;
             public int totalGold;
             public int totalLife;
+            public int totalStars;
+            /// <summary>False on snapshots uploaded before stars existed (their totalStars is a default 0).</summary>
+            public bool hasStars;
             public long unlimitedLivesUntil;
             public string lastFreeUnlimitedDay;
             public bool hasRatedGame;
@@ -828,6 +888,7 @@ namespace Commons
             public bool removeAds;
             public List<MissionProgress> missionProgress;
             public List<string> claimedMissions;
+            public List<string> ownedDecor;
         }
     }
 

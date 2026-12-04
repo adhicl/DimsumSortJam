@@ -674,7 +674,7 @@ namespace Controllers
         public IReadOnlyDictionary<string, int> LevelMissionGains => _levelMissionGains;
         private readonly Dictionary<string, int> _levelMissionGains = new();
 
-        /// <summary>Banks this level's matches into the mission tab and saves. Runs once, on the win.</summary>
+        /// <summary>Banks this level's matches into the mission tab, adds the win's stars and saves. Runs once, on the win.</summary>
         private void CommitMissionProgress()
         {
             _levelMissionGains.Clear();
@@ -684,6 +684,10 @@ namespace Controllers
                 _levelMissionGains[pair.Key] = pair.Value;
             }
             _pendingMissionProgress.Clear();
+
+            // The win's stars ride on the same save, so killing the app on the win screen
+            // keeps them too.
+            _gameSetting.totalStars += GameSetting.StarsPerWin;
             _gameSetting.SaveData();
         }
 

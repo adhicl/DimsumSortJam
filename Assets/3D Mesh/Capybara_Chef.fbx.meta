@@ -3,7 +3,37 @@ guid: a689e9d8ba7519749a5e6f8d5bf6ca81
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Capybara_Eye
+    second: {fileID: 2100000, guid: 21612ad091019eb40bf30807525ebfd9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Capybara_Fur
+    second: {fileID: 2100000, guid: 545a849acff7baf498785a10a1e6c99b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Capybara_Muzzle
+    second: {fileID: 2100000, guid: 62044f83c8a8157448e8ca2d7e26a9df, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Capybara_Snout
+    second: {fileID: 2100000, guid: cc94e7864206bda47987e4701c6b4516, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Chef_Cloth
+    second: {fileID: 2100000, guid: e668a74910a64e44f8a618f54142eab1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Eye_Highlight
+    second: {fileID: 2100000, guid: 212fd314f45895e4cace75453c093544, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
