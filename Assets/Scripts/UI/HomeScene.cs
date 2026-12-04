@@ -230,17 +230,9 @@ namespace UI
             if (coinText != null) coinText.text = Mathf.Max(0, _gameSetting.totalGold - _heldCoins).ToString("N0");
             if (starText != null) starText.text = Mathf.Max(0, _gameSetting.totalStars - _heldStars).ToString("N0");
 
-            var remaining = _gameSetting.UnlimitedLivesRemaining;
-            bool unlimited = remaining > System.TimeSpan.Zero;
-
+            string lives = LifePill.Format(_gameSetting, out bool unlimited);
             if (lifeInfinityIcon != null) lifeInfinityIcon.SetActive(unlimited);
-
-            if (lifeText != null)
-            {
-                lifeText.text = unlimited
-                    ? Settings.GetCountdownFormat(remaining)
-                    : _gameSetting.totalLife.ToString("N0");
-            }
+            if (lifeText != null) lifeText.text = lives;
         }
     
         private void OnDestroy()

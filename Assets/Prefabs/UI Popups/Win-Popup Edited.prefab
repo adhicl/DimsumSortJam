@@ -2812,7 +2812,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UI.WinPopup
   coinText: {fileID: 8631437007779185603}
-  lifeText: {fileID: 4010720404062419287}
   buttonDoubleClaim: {fileID: 496478546248548223}
   buttonClaim: {fileID: 5736657624658400339}
   rewardCoins: 40
@@ -3497,8 +3496,32 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7255884282173759809, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4348305494075850260}
   m_SourcePrefab: {fileID: 100100000, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+--- !u!1 &1509489485164485975 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7255884282173759809, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+  m_PrefabInstance: {fileID: 8088707922175212566}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4348305494075850260
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1509489485164485975}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1cbdb4a052ad04e93ba6b7e6cf8f9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI.LifePill
+  gameSetting: {fileID: 11400000, guid: be79d8679457ee844ac36cfbbc57d435, type: 2}
+  label: {fileID: 4010720404062419287}
+  infinityIcon: {fileID: 5910706164073453346}
+  clickable: 0
 --- !u!224 &2870651492494252709 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 6311309638481782451, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
@@ -3515,3 +3538,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1 &5910706164073453346 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2470179382080793396, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+  m_PrefabInstance: {fileID: 8088707922175212566}
+  m_PrefabAsset: {fileID: 0}

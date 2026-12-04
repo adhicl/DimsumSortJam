@@ -26,7 +26,6 @@ namespace UI
         private GameSetting _gameSetting;
 
         [SerializeField] TextMeshProUGUI coinText;
-        [SerializeField] TextMeshProUGUI lifeText;
         [SerializeField] Transform buttonDoubleClaim;
         [SerializeField] Transform buttonClaim;
 
@@ -94,7 +93,6 @@ namespace UI
             _shownGold = _gameSetting.totalGold;
             coinText.text = $"{_shownGold:N0}";
             if (collectionPanel != null) collectionPanel.gameObject.SetActive(false);
-            lifeText.text = $"{Settings.GetTimeFormat(_gameSetting.lifeTimer)}";
             SetupGoal();
             PlayReveal();
         }

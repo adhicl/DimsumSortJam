@@ -1578,13 +1578,53 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7255884282173759809, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7733350397676881820}
   m_SourcePrefab: {fileID: 100100000, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+--- !u!1 &1367857285302030181 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2470179382080793396, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+  m_PrefabInstance: {fileID: 3511767551244821585}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &6056877182313973008 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7255884282173759809, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+  m_PrefabInstance: {fileID: 3511767551244821585}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7733350397676881820
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6056877182313973008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1cbdb4a052ad04e93ba6b7e6cf8f9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI.LifePill
+  gameSetting: {fileID: 11400000, guid: be79d8679457ee844ac36cfbbc57d435, type: 2}
+  label: {fileID: 8598605279377613072}
+  infinityIcon: {fileID: 1367857285302030181}
+  clickable: 0
 --- !u!224 &7433766599938818786 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 6311309638481782451, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
   m_PrefabInstance: {fileID: 3511767551244821585}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &8598605279377613072 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5181439796654441793, guid: 2d2d86818c0f386409ffccdae31a41a5, type: 3}
+  m_PrefabInstance: {fileID: 3511767551244821585}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1001 &3571607558867793234
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2718,12 +2758,26 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5146732639143658372, guid: 2b400ae857bd74d58a1872d3a94cd81d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7313088857441922678}
+    - targetCorrespondingSourceObject: {fileID: 5146732639143658372, guid: 2b400ae857bd74d58a1872d3a94cd81d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7796409820488186144}
   m_SourcePrefab: {fileID: 100100000, guid: 2b400ae857bd74d58a1872d3a94cd81d, type: 3}
 --- !u!224 &459624712475842826 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 8379102085406983286, guid: 2b400ae857bd74d58a1872d3a94cd81d, type: 3}
   m_PrefabInstance: {fileID: 8225937756161187196}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1593852717594360568 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7221212302278043524, guid: 2b400ae857bd74d58a1872d3a94cd81d, type: 3}
+  m_PrefabInstance: {fileID: 8225937756161187196}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &3838396052397301496 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5146732639143658372, guid: 2b400ae857bd74d58a1872d3a94cd81d, type: 3}
@@ -2742,3 +2796,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   popupPrefab: {fileID: 88093307547919053, guid: eddb1e39815335742923686247420bd4, type: 3}
+--- !u!114 &7796409820488186144
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3838396052397301496}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac67d9830e98777419ca7ce976978689, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UI.CoinPill
+  gameSetting: {fileID: 11400000, guid: be79d8679457ee844ac36cfbbc57d435, type: 2}
+  label: {fileID: 1593852717594360568}
