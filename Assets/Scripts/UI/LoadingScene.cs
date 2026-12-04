@@ -135,12 +135,8 @@ namespace UI
                     GameServicesController.Instance != null ? GameServicesController.Instance.PlayerId : null,
                     avatarCatalog != null ? avatarCatalog.DefaultId : null);
 
-                string newScene = "Home";
-                if (!GameSetting.StartsFromHome(_gameSetting.currentLevel))
-                {
-                    newScene = Settings.GetNextLevelScene(_gameSetting.currentLevel, "Home");
-                }
-                Transition.LoadLevel(newScene, 0f, Settings.TransitionColor);
+                // Every run starts on Home; levels, tutorials included, are started from there.
+                Transition.LoadLevel("Home", 0f, Settings.TransitionColor);
             }
         }
 

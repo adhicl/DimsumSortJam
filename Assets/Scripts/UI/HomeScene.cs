@@ -1,5 +1,7 @@
 using System.Collections;
 using Commons;
+using Controllers;
+using DG.Tweening;
 using Ricimi;
 using TMPro;
 using UnityEngine;
@@ -39,6 +41,27 @@ namespace UI
                  "lives on SceneContext, which is not itself under a Canvas.")]
         [SerializeField] private Canvas popupCanvas;
 
+        [Header("Level reward fly-in")]
+        [Tooltip("Most coin sprites one reward sends flying; a bigger reward splits across them.")]
+        [SerializeField] private int maxFlyingCoins = 12;
+        [SerializeField] private float rewardStartDelay = 0.35f;
+        [SerializeField] private float rewardSpread = 170f;
+        [SerializeField] private float rewardFlight = 0.7f;
+
+        /// <summary>
+        /// The won level's coins and stars, already added to the save by the win screen and left
+        /// here for Home to fly into the pills. Cleared once Home picks them up.
+        /// </summary>
+        public static int PendingCoins;
+        public static int PendingStars;
+
+        /// <summary>True while the level reward is flying in; the story and prompts wait for it.</summary>
+        public static bool RewardFlying { get; private set; }
+
+        // Amounts already in the save but not landed in the pills yet, held off the display.
+        private int _heldCoins;
+        private int _heldStars;
+
         // The life counter ticks in real time, and gold changes the moment something is bought
         // in the shop tab, so the bar is refreshed on a timer rather than once in Start.
         private const float RefreshIntervalSeconds = 1f;
@@ -66,8 +89,15 @@ namespace UI
 
         private void Start()
         {
+            _heldCoins = Mathf.Max(0, PendingCoins);
+            _heldStars = Mathf.Max(0, PendingStars);
+            PendingCoins = 0;
+            PendingStars = 0;
+            RewardFlying = _heldCoins > 0 || _heldStars > 0;
+
             RefreshProfile();
             Refresh();
+            if (RewardFlying) StartCoroutine(FlyReward());
             StartCoroutine(MaybeShowRatePrompt());
             InstallJuice();
         }
@@ -97,6 +127,7 @@ namespace UI
             if (ratePopupPrefab == null || _gameSetting == null) yield break;
             if (!_gameSetting.CanShowRatePrompt) yield break;
 
+            while (RewardFlying) yield return null;
             yield return new WaitForSeconds(ratePromptDelay);
 
             // Something else got there first - the out-of-lives gate, a purchase, an ad. Asking
@@ -174,8 +205,8 @@ namespace UI
             // screen, so the heart updates there and then instead of at the next boot.
             _gameSetting.RefreshLives();
 
-            if (coinText != null) coinText.text = _gameSetting.totalGold.ToString("N0");
-            if (starText != null) starText.text = _gameSetting.totalStars.ToString("N0");
+            if (coinText != null) coinText.text = Mathf.Max(0, _gameSetting.totalGold - _heldCoins).ToString("N0");
+            if (starText != null) starText.text = Mathf.Max(0, _gameSetting.totalStars - _heldStars).ToString("N0");
 
             var remaining = _gameSetting.UnlimitedLivesRemaining;
             bool unlimited = remaining > System.TimeSpan.Zero;
@@ -188,6 +219,112 @@ namespace UI
                     ? Settings.GetCountdownFormat(remaining)
                     : _gameSetting.totalLife.ToString("N0");
             }
+        }
+    
+        private void OnDestroy()
+        {
+            if (Instance == this) RewardFlying = false;
+        }
+
+        /// <summary>
+        /// The level's reward arrives: once the scene transition has cleared, coins and then
+        /// stars burst out from the middle of the screen and fly into their pills, each one
+        /// ticking its counter up as it lands.
+        /// </summary>
+        private IEnumerator FlyReward()
+        {
+            while (FindFirstObjectByType<Transition>() != null) yield return null;
+            yield return new WaitForSeconds(rewardStartDelay);
+
+            Canvas canvas = coinText != null ? coinText.canvas.rootCanvas : null;
+            Image coinIcon = PillIcon(coinText);
+            Image starIcon = PillIcon(starText);
+
+            if (canvas == null)
+            {
+                _heldCoins = _heldStars = 0;
+            }
+            else
+            {
+                // Coins first, the stars half a second behind them.
+                float left = _heldCoins > 0 ? Burst(canvas, coinIcon, _heldCoins, maxFlyingCoins, 1f, true) : 0f;
+                if (_heldStars > 0)
+                {
+                    float gap = left > 0f ? 0.5f : 0f;
+                    yield return new WaitForSeconds(gap);
+                    left = Mathf.Max(left - gap, Burst(canvas, starIcon, _heldStars, 5, 1.5f, false));
+                }
+                yield return new WaitForSeconds(left + 0.1f);
+            }
+
+            _heldCoins = _heldStars = 0;
+            Refresh();
+            RewardFlying = false;
+        }
+
+        // Sends `amount` (split over at most `maxPieces` sprites) from the screen's middle to the
+        // pill icon. Returns how long until the last one lands.
+        private float Burst(Canvas canvas, Image target, int amount, int maxPieces, float size, bool coins)
+        {
+            int pieces = Mathf.Clamp(amount, 1, maxPieces);
+            int each = amount / pieces;
+            int remainder = amount - each * pieces;
+            var root = (RectTransform)canvas.transform;
+            Vector3 to = target != null ? root.InverseTransformPoint(target.transform.position) : Vector3.zero;
+            float iconSize = target != null ? ((RectTransform)target.transform).rect.height : 72f;
+            float last = 0f;
+
+            if (SoundController.Instance != null)
+            {
+                if (coins) SoundController.Instance.PlayBubbleSoundClips();
+                else SoundController.Instance.PlayPowerUpClip();
+            }
+
+            for (int i = 0; i < pieces; i++)
+            {
+                int value = each + (i < remainder ? 1 : 0);
+                var go = new GameObject(coins ? "Reward Coin" : "Reward Star", typeof(RectTransform), typeof(Image));
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(root, false);
+                rt.SetAsLastSibling();
+                rt.sizeDelta = Vector2.one * iconSize * size;
+                var image = go.GetComponent<Image>();
+                image.sprite = target != null ? target.sprite : null;
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+
+                Vector3 scatter = (Vector3)(Random.insideUnitCircle * rewardSpread * (pieces > 1 ? 1f : 0f));
+                rt.localPosition = Vector3.zero;
+                rt.localScale = Vector3.zero;
+
+                float delay = i * (coins ? 0.05f : 0.15f);
+                float hold = coins ? 0.25f : 0.45f;
+                var seq = DOTween.Sequence().SetLink(go);
+                seq.AppendInterval(delay);
+                seq.Append(rt.DOScale(1f, 0.25f).SetEase(Ease.OutBack));
+                seq.Join(rt.DOLocalMove(scatter, 0.3f).SetEase(Ease.OutQuad));
+                if (!coins) seq.Join(rt.DOLocalRotate(new Vector3(0f, 0f, 360f), 0.45f, RotateMode.FastBeyond360));
+                seq.AppendInterval(hold);
+                seq.Append(rt.DOLocalMove(to, rewardFlight).SetEase(Ease.InQuad));
+                seq.Join(rt.DOScale(1f / size, rewardFlight).SetEase(Ease.InQuad));
+                seq.AppendCallback(() =>
+                {
+                    if (coins) _heldCoins = Mathf.Max(0, _heldCoins - value);
+                    else _heldStars = Mathf.Max(0, _heldStars - value);
+                    Refresh();
+                    if (!coins && SoundController.Instance != null) SoundController.Instance.PlaySuccessClip();
+                    Destroy(go);
+                });
+                last = Mathf.Max(last, delay + 0.3f + hold + rewardFlight);
+            }
+            return last;
+        }
+
+        private static Image PillIcon(TMP_Text label)
+        {
+            if (label == null || label.transform.parent == null) return null;
+            Transform icon = label.transform.parent.Find("Icon");
+            return icon != null ? icon.GetComponent<Image>() : null;
         }
     }
 }

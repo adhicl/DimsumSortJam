@@ -6,23 +6,27 @@ using DG.Tweening;
 using Ricimi;
 using TMPro;
 using UnityEngine;
-using Random = UnityEngine.Random;
+
 
 namespace UI
 {
+    /// <summary>
+    /// The end of a won level, in three beats:
+    /// 1. Celebration - trumpets, the "Level Complete" ribbon, confetti and the crown.
+    /// 2. Collection - how far the level moved each jajanan (<see cref="CollectionProgressPopup"/>),
+    ///    shown over this screen, which steps back while it is up. Skipped when nothing moved.
+    /// 3. Rewards - the coins and the star, with the double-coins ad offer and Continue.
+    /// Claiming pays the coins into the save and goes Home, where <see cref="HomeScene"/> flies
+    /// the coins and star into their pills.
+    /// </summary>
     public class WinPopup : MonoBehaviour, UI.Juice.IOwnsRevealAnimation
     {
         private GameSetting _gameSetting;
 
-        public GameObject coinPrefab;
         [SerializeField] TextMeshProUGUI coinText;
         [SerializeField] TextMeshProUGUI lifeText;
         [SerializeField] Transform buttonDoubleClaim;
         [SerializeField] Transform buttonClaim;
-        [SerializeField] Transform targetCoinUI;      // lokasi UI total coin (misalnya Image di Canvas)
-
-        public float spawnRadius = 2f;
-        public float moveDuration = 0.8f;
 
         [Header("Reward")]
         [Tooltip("Coins paid by Continue. Watching the ad pays twice this.")]
@@ -35,12 +39,19 @@ namespace UI
 
         [Tooltip("Title ribbon with its wings and rainbow. Scaled as one, so its own idle animation keeps running.")]
         [SerializeField] private RectTransform header;
+        [Tooltip("The ribbon's text; set to \"Level N Complete!\".")]
+        [SerializeField] private TextMeshProUGUI titleLabel;
         [SerializeField] private RectTransform crown;
         [SerializeField] private RectTransform gift;
 
         [Tooltip("The coin + amount row under the gift. Counts up from 0.")]
         [SerializeField] private RectTransform rewardRow;
         [SerializeField] private TextMeshProUGUI rewardLabel;
+
+        [Tooltip("The star + amount row beside the coins. Hidden when the win paid no star " +
+                 "(a level replayed after quitting on this screen).")]
+        [SerializeField] private RectTransform starRow;
+        [SerializeField] private TextMeshProUGUI starLabel;
 
         [Tooltip("Wrappers around the two buttons - animated instead of the buttons themselves, " +
                  "whose Animator and ad gate own their scale and alpha.")]
@@ -52,7 +63,10 @@ namespace UI
         [Tooltip("Seconds between the double-coins button appearing and Continue appearing.")]
         [SerializeField] private float continueDelay = 1.2f;
 
-        [Header("After the claim")]
+        [Tooltip("Seconds the celebration holds before the collection (or the rewards) come in.")]
+        [SerializeField] private float celebrationHold = 0.9f;
+
+        [Header("Collection")]
         [Tooltip("Shows how far this level moved each jajanan in the collection. Skipped when it moved none.")]
         [SerializeField] private CollectionProgressPopup collectionPopup;
 
@@ -60,10 +74,14 @@ namespace UI
 
         private Sequence _reveal;
         private Tween _pulse;
+        private int _stars;
+        private Vector2 _coinRowHome;
 
         private void Start()
         {
             _gameSetting = GameController.Instance.GameSetting;
+            _stars = GameController.Instance.WinStars;
+            if (titleLabel != null) titleLabel.text = $"Level {_gameSetting.currentLevel + 1} Complete!";
             coinText.text = $"{_gameSetting.totalGold:N0}";
             lifeText.text = $"{Settings.GetTimeFormat(_gameSetting.lifeTimer)}";
             PlayReveal();
@@ -95,6 +113,7 @@ namespace UI
             SetScale(crown, 0f);
             SetScale(gift, 0f);
             SetScale(rewardRow, 0f);
+            SetScale(starRow, 0f);
             if (rewardLabel != null) rewardLabel.text = "0";
             Hide(doubleHolder);
             Hide(continueHolder);
@@ -127,7 +146,65 @@ namespace UI
                 _reveal.Insert(t, crown.DOAnchorPos(crownHome, 0.45f).SetEase(Ease.OutBounce));
             }
 
-            t += 0.3f;
+            // Hold on the celebration, then the collection (if the level moved any) and the rewards.
+            t += 0.45f + celebrationHold;
+            _reveal.InsertCallback(t, () => StartCoroutine(AfterCelebration()));
+        }
+
+        private IEnumerator AfterCelebration()
+        {
+            var gains = GameController.Instance != null ? GameController.Instance.LevelMissionGains : null;
+            if (collectionPopup == null || !collectionPopup.HasProgress(gains))
+            {
+                PlayRewards();
+                yield break;
+            }
+
+            // Step back while the collection is up. The popup's Animator owns the root's alpha and
+            // scale, so it is switched off for the rest of this screen's life.
+            var animator = GetComponent<Animator>();
+            if (animator != null) animator.enabled = false;
+            var group = GetComponent<CanvasGroup>();
+            if (group != null)
+            {
+                group.interactable = false;
+                group.blocksRaycasts = false;
+                yield return group.DOFade(0f, 0.25f).SetLink(gameObject).WaitForCompletion();
+            }
+
+            var panel = Instantiate(collectionPopup, transform.parent, false);
+            panel.gameObject.SetActive(true);
+            panel.Setup(gains, () =>
+            {
+                if (this == null) return;
+                if (group != null)
+                {
+                    group.interactable = true;
+                    group.blocksRaycasts = true;
+                    group.DOFade(1f, 0.25f).SetLink(gameObject);
+                }
+                transform.localScale = Vector3.one * 0.9f;
+                transform.DOScale(1f, 0.35f).SetEase(Ease.OutBack).SetLink(gameObject);
+                PlayRewards();
+            });
+            panel.GetComponent<Popup>().Open();
+        }
+
+        /// <summary>The gift, the coin and star rows counting up, then the double offer and Continue.</summary>
+        private void PlayRewards()
+        {
+            _reveal?.Kill();
+            _reveal = DOTween.Sequence().SetLink(gameObject);
+
+            // With no star to show, the coins take the middle.
+            if (rewardRow != null)
+            {
+                _coinRowHome = rewardRow.anchoredPosition;
+                if (starRow == null || _stars <= 0) rewardRow.anchoredPosition = new Vector2(0f, _coinRowHome.y);
+            }
+            if (starRow != null) starRow.gameObject.SetActive(_stars > 0);
+
+            float t = 0.1f;
             if (gift != null)
             {
                 _reveal.Insert(t, gift.DOScale(1f, 0.45f).SetEase(Ease.OutBack, 2.2f));
@@ -148,6 +225,19 @@ namespace UI
                     }, rewardCoins, 0.6f).SetEase(Ease.OutCubic));
                     _reveal.Insert(t + 0.7f, rewardRow.DOPunchScale(Vector3.one * 0.2f, 0.3f, 6, 0.6f));
                 }
+            }
+
+            // The star lands after the coins, with a spin and a sparkle of sound.
+            if (starRow != null && _stars > 0)
+            {
+                t += 0.6f;
+                if (starLabel != null) starLabel.text = _stars.ToString("N0");
+                Transform icon = starRow.Find("Icon");
+                _reveal.Insert(t, starRow.DOScale(1f, 0.35f).SetEase(Ease.OutBack, 2f));
+                if (icon != null)
+                    _reveal.Insert(t, icon.DOLocalRotate(new Vector3(0f, 0f, 360f), 0.5f, RotateMode.FastBeyond360).SetEase(Ease.OutCubic));
+                _reveal.InsertCallback(t + 0.2f, () => SoundController.Instance.PlaySuccessClip());
+                _reveal.Insert(t + 0.5f, starRow.DOPunchScale(Vector3.one * 0.2f, 0.3f, 6, 0.6f));
             }
 
             t += 1.0f;
@@ -208,8 +298,7 @@ namespace UI
             group.blocksRaycasts = true;
         }
 
-        // Set once a claim starts paying out. Each claim spawns coins and loads the next scene,
-        // so a second one landing during the coin flight would pay twice and load twice.
+        // Set once a claim starts paying out, so a second tap can't pay twice or load twice.
         private bool _claimed;
 
         public void ButtonClaim()
@@ -218,8 +307,7 @@ namespace UI
             SoundController.Instance.PlayButtonClickClip();
             _offer.Declined(RewardOffer.ChoiceClaimNormal);
             LockClaimButtons();
-            SpawnCoins(rewardRow != null ? rewardRow : buttonClaim, rewardCoins);
-            StartCoroutine(GoToNextScene());
+            StartCoroutine(Pay(rewardCoins));
         }
 
         public void ButtonDoubleClaim()
@@ -250,7 +338,7 @@ namespace UI
             }
         }
 
-        // The count doubles in front of the player before the coins fly, so the reward for
+        // The count doubles in front of the player before going Home, so the reward for
         // watching is something they see happen rather than a number they have to trust.
         private IEnumerator PayDouble()
         {
@@ -269,10 +357,30 @@ namespace UI
                     .WaitForCompletion();
                 rewardRow.DOPunchScale(Vector3.one * 0.3f, 0.35f, 6, 0.6f).SetLink(gameObject);
                 SoundController.Instance.PlaySuccessClip();
+                yield return new WaitForSeconds(0.4f);
             }
 
-            SpawnCoins(rewardRow != null ? rewardRow : buttonDoubleClaim, total);
-            StartCoroutine(GoToNextScene());
+            yield return Pay(total);
+        }
+
+        // Pays the coins into the save together with the level moving on (one save, so quitting
+        // can't lose or repeat it), then goes Home, which flies the coins and the star in.
+        private IEnumerator Pay(int coins)
+        {
+            _reveal?.Complete();
+            _gameSetting.totalGold += coins;
+            HomeScene.PendingCoins = coins;
+            HomeScene.PendingStars = _stars;
+
+            foreach (var row in new[] { rewardRow, starRow })
+            {
+                if (row == null || !row.gameObject.activeSelf) continue;
+                row.DOKill(true);
+                row.DOScale(0f, 0.25f).SetEase(Ease.InBack).SetLink(gameObject);
+            }
+
+            LoadNextLevel(_gameSetting);
+            yield break;
         }
 
         private void LockClaimButtons()
@@ -313,7 +421,7 @@ namespace UI
             GetComponent<Popup>().Close();
         }
 
-        /// <summary>Moves the save on one level and loads its scene - or Home, past the tutorials.</summary>
+        /// <summary>Moves the save on one level and goes Home, where the next level is started from.</summary>
         public static void LoadNextLevel(GameSetting gameSetting)
         {
             gameSetting.currentLevel++;
@@ -321,41 +429,9 @@ namespace UI
 
             gameSetting.currentLevelData = gameSetting.allLevelData[gameSetting.currentLevel];
 
-            string newScene = "Home";
-            if (!GameSetting.StartsFromHome(gameSetting.currentLevel))
-            {
-                newScene = Settings.GetNextLevelScene(gameSetting.currentLevel, "Home");
-            }
-
-            // Only when the run actually ends on Home. Levels below 5 hand off to another
-            // tutorial scene, where there is nothing to raise the prompt on.
-            if (newScene == "Home") RateUsPopup.ArmAfterLevelWin();
-
+            RateUsPopup.ArmAfterLevelWin();
             gameSetting.SaveData();
-            Transition.LoadLevel(newScene, Settings.TransitionTime, Settings.TransitionColor);
-        }
-
-        private void SpawnCoins(Transform spawnCenter, int coinCount)
-        {
-            for (int i = 0; i < coinCount; i++)
-            {
-                // Tentukan posisi random di sekitar spawnCenter
-                Vector3 randomPos = spawnCenter.position + Random.insideUnitSphere * spawnRadius;
-                randomPos.z = 0; // kalau 2D, pastikan z = 0
-
-                // Buat coin
-                GameObject coin = Instantiate(coinPrefab, spawnCenter.position, Quaternion.identity);
-
-                Sequence createSequence = DOTween.Sequence();
-                createSequence.Append(coin.transform.DOMove(randomPos, 0.2f));
-                createSequence.Append(coin.transform.DOMove(targetCoinUI.position, moveDuration).SetEase(Ease.InOutQuad));
-                createSequence.AppendCallback(() =>
-                {
-                    Destroy(coin); // hapus coin setelah sampai
-                    _gameSetting.totalGold++;
-                    coinText.text = $"{_gameSetting.totalGold:N0}";
-                });
-            }
+            Transition.LoadLevel("Home", Settings.TransitionTime, Settings.TransitionColor);
         }
     }
 }

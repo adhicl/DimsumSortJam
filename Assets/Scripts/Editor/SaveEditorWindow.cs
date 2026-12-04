@@ -77,8 +77,7 @@ public class SaveEditorWindow : EditorWindow
         int maxLevel = Mathf.Max(0, _setting.maximumLevel - 1);
         int level = EditorGUILayout.IntSlider(new GUIContent("Levels won", "currentLevel: the next level to play is this + 1."),
             _setting.currentLevel, 0, maxLevel);
-        EditorGUILayout.LabelField(" ", $"Next level: {level + 1}" +
-            (GameSetting.StartsFromHome(level) ? " (starts from Home)" : " (tutorial chain)"));
+        EditorGUILayout.LabelField(" ", $"Next level: {level + 1}");
 
         int stars = EditorGUILayout.IntField("Stars", _setting.totalStars);
         int gold = EditorGUILayout.IntField("Gold", _setting.totalGold);
@@ -94,6 +93,7 @@ public class SaveEditorWindow : EditorWindow
 
         if (EditorGUI.EndChangeCheck())
         {
+            if (level != _setting.currentLevel) _setting.lastStarredLevel = level - 1;
             _setting.currentLevel = level;
             if (_setting.allLevelData != null && level < _setting.allLevelData.Length)
                 _setting.currentLevelData = _setting.allLevelData[level];

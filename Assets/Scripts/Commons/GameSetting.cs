@@ -71,15 +71,20 @@ namespace Commons
         public const int StarsPerWin = 1;
 
         /// <summary>
-        /// Levels below 5 are tutorials that chain straight into each other, skipping Home - but
-        /// only from this level on. Before it the player starts on Home, where the story
-        /// (<c>UI.StoryBook</c>) welcomes them before level 1 and has them set up the cart after it.
+        /// The last level index whose win has paid its stars. The win's stars are saved the
+        /// moment it is won, but the level only moves on when the player leaves the win screen;
+        /// someone who quits there replays the level, and must not be paid for it twice.
         /// </summary>
-        public const int TutorialChainStart = 2;
-        public const int TutorialLevels = 5;
+        [NonSerialized] public int lastStarredLevel = -1;
 
-        /// <summary>Whether the level at this index is started from Home rather than chained from the last tutorial.</summary>
-        public static bool StartsFromHome(int level) => level < TutorialChainStart || level >= TutorialLevels;
+        /// <summary>Pays the stars for winning the current level, once. False if already paid.</summary>
+        public bool TryGrantWinStars()
+        {
+            if (currentLevel <= lastStarredLevel) return false;
+            totalStars += StarsPerWin;
+            lastStarredLevel = currentLevel;
+            return true;
+        }
 
         /// <summary>
         /// Stars owed to a save made before stars existed: one win's worth for every level
@@ -681,7 +686,7 @@ namespace Commons
             "nextLifeAt", "playerName", "avatarId", "totalPowerup1", "totalPowerup2",
             "totalPowerup3", "totalPowerup4", "totalBooster1", "totalBooster2", "totalBooster3",
             "soundMute", "musicMute", "removeAds", "missionProgress", "claimedMissions",
-            "ownedDecor", "storySeen",
+            "ownedDecor", "storySeen", "starredLevel",
         };
 
         /// <summary>Editor only: own or un-own a decor item (the game itself only ever adds).</summary>
@@ -707,6 +712,7 @@ namespace Commons
             PlayerPrefs.SetFloat("lifeTimer", lifeTimer);
             PlayerPrefs.SetInt("totalGold", totalGold);
             PlayerPrefs.SetInt("totalStars", totalStars);
+            PlayerPrefs.SetInt("starredLevel", lastStarredLevel);
             PlayerPrefs.SetInt("totalLife", totalLife);
             PlayerPrefs.SetString("unlimitedLivesUntil",
                 unlimitedLivesUntil.ToString(CultureInfo.InvariantCulture));
@@ -751,6 +757,8 @@ namespace Commons
             totalStars = PlayerPrefs.HasKey("totalStars")
                 ? PlayerPrefs.GetInt("totalStars", 0)
                 : StarsForFinishedLevels(currentLevel);
+            // Every level before the one being played has been paid for (or back-paid above).
+            lastStarredLevel = PlayerPrefs.GetInt("starredLevel", currentLevel - 1);
             // Clamped, not just defaulted: saves written before lives were capped hold values
             // far above MaxLife, and an uncapped counter makes the whole life economy a no-op.
             totalLife = Math.Min(PlayerPrefs.GetInt("totalLife", MaxLife), MaxLife);
@@ -849,6 +857,7 @@ namespace Commons
             totalStars = snapshot.hasStars
                 ? snapshot.totalStars
                 : StarsForFinishedLevels(snapshot.currentLevel);
+            lastStarredLevel = currentLevel - 1;
             totalLife = snapshot.totalLife;
             totalPowerup1 = snapshot.totalPowerup1;
             totalPowerup2 = snapshot.totalPowerup2;

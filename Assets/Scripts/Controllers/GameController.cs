@@ -674,6 +674,9 @@ namespace Controllers
         public IReadOnlyDictionary<string, int> LevelMissionGains => _levelMissionGains;
         private readonly Dictionary<string, int> _levelMissionGains = new();
 
+        /// <summary>Stars the won level paid (0 when the level had already paid them), for the win screen.</summary>
+        public int WinStars { get; private set; }
+
         /// <summary>Banks this level's matches into the mission tab, adds the win's stars and saves. Runs once, on the win.</summary>
         private void CommitMissionProgress()
         {
@@ -687,7 +690,8 @@ namespace Controllers
 
             // The win's stars ride on the same save, so killing the app on the win screen
             // keeps them too.
-            _gameSetting.totalStars += GameSetting.StarsPerWin;
+            // Once per level: quitting on the win screen and replaying doesn't pay again.
+            WinStars = _gameSetting.TryGrantWinStars() ? GameSetting.StarsPerWin : 0;
             _gameSetting.SaveData();
         }
 

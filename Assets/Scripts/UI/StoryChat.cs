@@ -101,7 +101,7 @@ namespace UI
 
         private bool IsQuiet()
         {
-            if (Popup.AnyOpen || DecorPopup.IsOpen) return false;
+            if (Popup.AnyOpen || DecorPopup.IsOpen || HomeScene.RewardFlying) return false;
             if (decorDisplay != null && decorDisplay.IsRevealing) return false;
             return FindFirstObjectByType<Transition>() == null;
         }

@@ -17,7 +17,15 @@ with the level count.
 | Stars left for future areas | **90** | |
 
 - Stars are granted the moment a level is won (`GameController.CommitMissionProgress`) and saved
-  with the win, so killing the app on the win screen keeps them.
+  with the win, so killing the app on the win screen keeps them. Each level pays once
+  (`GameSetting.TryGrantWinStars`, save key `starredLevel`): replaying a level after quitting on
+  the win screen doesn't pay again.
+- **End of a level** (`WinPopup`): "Level N Complete!" with trumpets, confetti and the crown →
+  the collection panel (skipped if the level moved no jajanan) → the rewards (coins and the
+  star, with the double-coins ad) → always back to **Home**, where the coins and the star fly
+  from the middle of the screen into their pills (`HomeScene.FlyReward`). The coins are saved
+  when the reward is claimed; Home only animates them. The story and the rate prompt wait for
+  the fly-in.
 - **Old saves:** a save made before stars existed (no `totalStars` key) is back-paid one star per
   level already finished — a player on Level 26 gets 25 stars. Old cloud snapshots
   (`hasStars == false`) are back-paid the same way. See `GameSetting.StarsForFinishedLevels`.
@@ -112,10 +120,8 @@ Area 1 story:
 | 4 | `upgrade_stall` | owns stools + bench, upgrade/lanterns not both owned | Let's upgrade the stall and add lanterns | Let's do it! → shop or play | Deluxe cart, lanterns |
 | 5 | `area1_done` | owns all 5 | Wonderful! New area coming soon | Yay! | — |
 
-- **Flow change:** new players start on **Home**, not straight in Tutorial 1, so the welcome can
-  play. Winning level 1 also returns to Home for the cart beat. The tutorial chain (straight
-  from one tutorial to the next) now starts at level 2. See `GameSetting.TutorialChainStart`
-  and `StartsFromHome`.
+- **Flow change:** every run starts on **Home**, and every won level returns there (no more
+  chaining from one tutorial straight into the next), so story beats can play between levels.
 - While the story still has decor locked, the decor shop shows "Win levels to unlock new decor
   for Chef Capy!".
 - Old saves fall into the right beat by what they own; e.g. Level 25 with no decor gets
