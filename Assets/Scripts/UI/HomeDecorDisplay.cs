@@ -52,6 +52,11 @@ namespace UI
         [SerializeField] private string idleState = "Idle";
         [SerializeField] private string walkState = "Walk";
         [SerializeField] private string cookState = "Cook";
+        [Tooltip("Played when the chef hands food to a customer (see HomeCustomers).")]
+        [SerializeField] private string giveState = "GiveItem";
+        [SerializeField] private float giveDuration = 1.9f;
+        [Tooltip("Seconds into the give animation when the food reaches the customer.")]
+        [SerializeField] private float handOverTime = 0.9f;
         [SerializeField] private float chefWalkSpeed = 1.4f;
         [Tooltip("Smoke rising from the cooking. On only while the chef cooks.")]
         [SerializeField] private GameObject cookSmoke;
@@ -74,6 +79,33 @@ namespace UI
         private bool _started;
         private bool _revealing;
         private bool _cooking;
+        private int _serveToken;
+
+        /// <summary>True while a bought piece is arriving; customers hold back meanwhile.</summary>
+        public bool IsRevealing => _revealing;
+
+        /// <summary>The chef is at a cart and free to serve a customer.</summary>
+        public bool CanServe => _started && _cooking && !_revealing && chef != null && chef.isActiveAndEnabled;
+
+        /// <summary>
+        /// The chef hands food over the counter, then goes back to cooking. Returns the seconds
+        /// until the food reaches the customer, or -1 if the chef can't serve right now.
+        /// </summary>
+        public float ServeCustomer()
+        {
+            if (!CanServe) return -1f;
+            int token = ++_serveToken;
+            chef.Play(giveState, 0, 0f);
+            StartCoroutine(BackToCooking(token));
+            return handOverTime;
+        }
+
+        private IEnumerator BackToCooking(int token)
+        {
+            yield return new WaitForSeconds(giveDuration);
+            // A reveal may have walked the chef somewhere since; it sets the state itself.
+            if (token == _serveToken && CanServe) chef.Play(cookState, 0, 0f);
+        }
 
         private bool Owns(string id) => gameSetting != null && gameSetting.HasDecor(id);
 
@@ -169,6 +201,7 @@ namespace UI
         private IEnumerator RevealPending()
         {
             _revealing = true;
+            _serveToken++;
             yield return new WaitForSeconds(startDelay);
 
             foreach (var piece in pieces)
