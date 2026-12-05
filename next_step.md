@@ -1,8 +1,13 @@
-# Next Steps — work to do outside Unity
+# Next Steps
 
-Everything still required to ship IAP, Google Play login, Cloud Save, and compliant ads. The
-Unity-side code and wiring is done; this file is the console/web work that has to happen before
-any of it functions on a real device.
+The to-do list and reference for shipping the game.
+
+- **Part 1 is the to-do list.** Everything still open is there, grouped by where the work happens,
+  and each item points to the section with the full steps.
+- **Parts 2–5 are reference**, ordered by topic: console setup, how the game works, service
+  internals, and build/engineering.
+- **Done work is folded away.** Anything finished sits in a collapsed **Done** / **Fixed** block.
+  Click it to open.
 
 **Project facts you'll need:**
 
@@ -15,54 +20,261 @@ any of it functions on a real device.
 | Privacy policy URL | https://yourfavoritegamestudio.com/privacy-policy.html |
 | Terms of use URL | https://yourfavoritegamestudio.com/terms-of-use.html |
 
+## Contents
+
+1. **[Open work](#part-1--open-work)**: launch blockers, Play Console, Unity Dashboard, Firebase, device testing,
+   housekeeping, unbuilt features, tech debt
+2. **[Console & store setup](#part-2--console--store-setup)**: [§1](#1-google-play-console--in-app-products)–[§9](#9-firebase-analytics--google-ads-attribution--conversions) step by step (Play Console products and login, Unity
+   Dashboard, Analytics Event Manager, AdMob, website, store listing, testing, Firebase)
+3. **[How the game works](#part-3--how-the-game-works)**: lives, the board, stuck boards and revives, frozen/hidden pieces,
+   power-ups, basket offer, character requests, dish pool and missions, levels, profile, shop,
+   popups, Rate Us
+4. **[Services internals](#part-4--services-internals)**: analytics events, analytics consent, the ads pipeline, booting, what is
+   wired where
+5. **[Build & engineering](#part-5--build--engineering)**: Android settings and performance, audio mixer, EDM4U
+
 ---
 
-## 0. Blockers — nothing works until these are done
+# Part 1 — Open work
 
+Status as of 2026-12-05. Section numbers (§) point into [Part 2](#part-2--console--store-setup).
+
+## 0. Launch blockers
+
+All launch blockers are done. The game is published.
+
+<details>
+<summary><b>Done (10)</b>: Play Games sign-in, in-app products, decoration schemas, privacy policy, and six earlier items</summary>
+
+- [x] **Confirm on a device that the Web App Client ID is the game-server client.** It is set
+      (see Done below), but the **game server (web)** and **Android** OAuth clients both end in
+      `.apps.googleusercontent.com` and cannot be told apart from the string alone. Proof is a
+      logcat line reading `(Google Play Games)` rather than `(anonymous)` ([§8](#8-testing)). Until that run
+      happens, Cloud Save identity is still unproven.
+      **Done, reported 2026-12-05.** Play Games sign-in is working.
+- [x] **Create the 15 in-app products** in Play Console ([§1](#1-google-play-console--in-app-products)) — **reported done 2026-08-17, not yet
+      verified.** Play Console state lives outside this repo, so nothing here can confirm it: the
+      Editor's `[IAP] 15 products ready` is Unity's built-in *fake* store answering, not Google
+      Play. The only proof is that same line from a **device build signed and installed from a
+      Play track**, with a licence-tester account. Fewer than 15 means an ID mismatch or a product
+      left Inactive — cross-check against the ID list in [§1](#1-google-play-console--in-app-products), which is generated from
+      `IAPCatalog.cs` and must match character for character.
+      **Done, reported 2026-12-05.**
+- [x] **Register five more Analytics event schemas — decoration events** ([§3a](#3a-unity-cloud-dashboard--analytics-event-manager), table rows 10–14).
+      **Done, confirmed 2026-12-05:** all five are added in Unity Analytics' Event Manager.
+- [x] **Extend the privacy policy** ([§5](#5-your-website), [§9g](#9g-privacy-policy--data-safety--update-both)). The published page covers Google AdMob /
+      advertising ID and Google Play Games, but **does not mention Unity Gaming Services
+      (pseudonymous player id, Cloud Save), Unity Analytics (gameplay events), Google Play Billing
+      (purchase records) or Google Analytics for Firebase**, all of which the app uses. Play's Data
+      safety review compares the form against the policy, and this gap is exactly the kind of
+      mismatch that gets a submission rejected. The analytics line matters twice over: the consent
+      dialog tells the player their data is anonymous and points them at the policy, so the policy
+      has to actually describe what is collected.
+      **Done, reported 2026-12-05.**
 - [x] ~~**Set the Web App Client ID in Unity**~~ — **done, verified in the project on 2026-08-17.**
       `mWebClientId` in `Assets/GooglePlayGames/Resources/PlayGamesSettings.asset` is
       `820043441288-gkbt1qknq3bt9mog17uaacn6nqeh6qgg.apps.googleusercontent.com`, matching
       `and.ClientId` in `ProjectSettings/GooglePlayGameSettings.txt`, with
       `android.SetupDone=true`. The numeric prefix matches App ID `820043441288`, so it belongs to
       the right Play Games project.
-      **Still to confirm on device:** that this is the **game server (web)** OAuth client and not
-      the Android one — both end in `.apps.googleusercontent.com` and the two cannot be told apart
-      from the string alone. Proof is a logcat line reading `(Google Play Games)` rather than
-      `(anonymous)` (§8). Until that run happens, Cloud Save identity is still unproven.
-- [ ] **Create the 15 in-app products** in Play Console (§1) — **reported done 2026-08-17, not yet
-      verified.** Play Console state lives outside this repo, so nothing here can confirm it: the
-      Editor's `[IAP] 15 products ready` is Unity's built-in *fake* store answering, not Google
-      Play. The only proof is that same line from a **device build signed and installed from a
-      Play track**, with a licence-tester account. Fewer than 15 means an ID mismatch or a product
-      left Inactive — cross-check against the ID list in §1, which is generated from
-      `IAPCatalog.cs` and must match character for character.
-- [x] ~~Enable Cloud Save~~ — **verified working** (§3). A live save/load round-trip against the
+- [x] ~~Enable Cloud Save~~ — **verified working** ([§3](#3-unity-cloud-dashboard--services)). A live save/load round-trip against the
       real service succeeded from the Editor on 2026-08-08.
-- [x] ~~Enable Authentication~~ — **verified working** (§3). Sign-in returns a real UGS player id.
+- [x] ~~Enable Authentication~~ — **verified working** ([§3](#3-unity-cloud-dashboard--services)). Sign-in returns a real UGS player id.
 - [x] ~~Replace the AdMob App ID~~ — set to `ca-app-pub-8590881680208951~1081208993`, matching
       the ad units' publisher. Ads are fully configured: real App ID, both banners and the
       rewarded ad on live units.
-- [x] ~~**Publish the two legal pages**~~ — **both live, fetched 2026-08-17** (§5). `app-ads.txt`
+- [x] ~~**Publish the two legal pages**~~ — **both live, fetched 2026-08-17** ([§5](#5-your-website)). `app-ads.txt`
       is up too, carrying the correct publisher line for `pub-8590881680208951`.
-- [x] ~~**Register the nine Analytics event schemas** (§3a)~~ — **done, reported 2026-10-04.** Version code 5 reported nothing
+- [x] ~~**Register the nine Analytics event schemas** ([§3a](#3a-unity-cloud-dashboard--analytics-event-manager))~~ — **done, reported 2026-10-04.** Version code 5 reported nothing
       because the client never started data collection; that is fixed for version code 6, which
       also sends nine custom events. The standard events will flow on the fix alone, but the
       custom ones stay invisible until their schemas exist in Event Manager.
-- [ ] **Register five more Analytics event schemas — decoration events** (§3a, table rows 10–14).
-      Added to the client but not yet in Event Manager, so they currently reach the dashboard as
-      nothing until these are created.
-- [ ] **Firebase: link AdMob / Play / Google Ads and mark key events** (§9b–9e). `google-services.json`
-      is in (2026-10-07) and Firebase starts; without the links, ad/IAP revenue and conversions
-      still do not reach Google Ads.
-- [ ] **Extend the privacy policy** (§5). The published page covers Google AdMob / advertising ID
-      and Google Play Games, but **does not mention Unity Gaming Services (pseudonymous player id,
-      Cloud Save), Unity Analytics (gameplay events), or Google Play Billing (purchase records)** —
-      all of which the app uses. Play's Data safety review compares the form against the policy,
-      and this gap is exactly the kind of mismatch that gets a submission rejected. The analytics
-      line matters twice over now: the consent dialog tells the player their data is anonymous and
-      points them at the policy, so the policy has to actually describe what is collected.
+
+</details>
+
+## Firebase & Google Ads ([§9](#9-firebase-analytics--google-ads-attribution--conversions))
+
+Firebase logs gameplay events already. Without these steps, Play purchase revenue and conversions
+do not reach Google Ads.
+
+- [ ] Firebase ▸ Integrations ▸ Google Play ▸ Link ([§9b](#9b-link-the-money-sources-to-firebase)).
+- [ ] Firebase ▸ Integrations ▸ Google Ads ▸ Link, and turn auto-tagging on in Google Ads ([§9c](#9c-link-google-ads)).
+- [ ] Mark key events: `in_app_purchase`, `ad_impression`, `level_complete_5`, `level_complete_10` ([§9d](#9d-mark-key-events-ga4s-name-for-conversions)).
+- [ ] Import them into Google Ads, and set the ones you don't bid on to Secondary ([§9e](#9e-import-into-google-ads)).
+- [ ] **Decide**: strict EEA consent or attribution for `first_open` ([§9f](#9f-consent--what-the-code-does-and-one-decision-for-you)).
+
+<details>
+<summary><b>Done (2)</b>: AdMob linked to Firebase, GDPR message vendor check</summary>
+
+- [x] ~~AdMob ▸ Link to Firebase, and turn on impression-level ad revenue ([§9b](#9b-link-the-money-sources-to-firebase)).~~ **Done, reported 2026-12-05.**
+- [x] ~~Check that the AdMob GDPR message still lists Google as a vendor ([§9f](#9f-consent--what-the-code-does-and-one-decision-for-you)).~~ **Done, reported 2026-12-05.**
+
+</details>
+
+## Device testing ([§8](#8-testing))
+
+- [ ] First device run shows all four logcat lines in [§8](#8-testing): Play Games sign-in, Cloud Save, consent,
+      `[IAP] 15 products ready`.
+- [ ] Cloud Save end to end: uninstall, reinstall, and the save comes back ([§8](#8-testing)).
+- [ ] Firebase DebugView shows the expected events ([§9h](#9h-verify-on-a-device)).
+- [ ] Ads: the retry and watchdog paths only run on a device. Check logcat ([Part 4 ▸ Ads ▸ Verified](#verified-1)).
+- [ ] Play levels 91–99 for fairness ([Part 3 ▸ Levels 51–100 ▸ The 51–100 curve](#the-51100-curve)).
+
+<details>
+<summary><b>Done (2)</b>: build on a track, license testers</summary>
+
+- [x] ~~Upload a build to **Internal testing**.~~ **Done, reported 2026-12-05.** The game is being published.
+- [x] ~~**License testing**: add tester accounts, on both the internal-testing and Play Games
+      testers lists.~~ **Done, reported 2026-12-05.** (Play Console setup)
+
+</details>
+
+## Unity-side housekeeping
+
+- [ ] Hide the **BACK TO HOME** button in the Home Settings popup. It warns about losing a heart
+      that it never takes ([Part 3 ▸ Lives ▸ Losing a level](#losing-a-level)). Not re-checked on 2026-12-05.
+- [ ] Delete the shop's retired `Header (unused template)` / `Content (unused template)` in
+      `Home.unity`. They also cause a harmless TMP NRE on rebuild ([Part 3 ▸ The shop tab](#the-shop-tab)).
+- [ ] Delete the unreferenced `Coins-Shop-Popup` and `Lives-Shop-Popup` prefabs.
+- [ ] Delete the old `Assets/Editor/LevelConfigEditor.cs` window ([Part 3 ▸ Levels ▸ The builder](#the-builder)).
+
+The last three were checked on 2026-12-05 and are still in the project.
+
+<details>
+<summary><b>Done (9)</b>: Play Console, Play Games Services, Unity Dashboard</summary>
+
+**Play Console** (done, reported 2026-12-05; the game is being published):
+
+- [x] ~~Play Games Services project and credentials ([§2a](#2a-play-games-services))~~
+- [x] ~~Mark all 15 products Active, with a build on a track ([§1](#1-google-play-console--in-app-products))~~
+- [x] ~~Deactivate `lives_refill` if it was ever created ([§1](#1-google-play-console--in-app-products))~~
+- [x] ~~App content ▸ Privacy policy URL ([§6](#6-play-console--store-listing--policy))~~
+- [x] ~~Data safety form, matching the policy, permissions and Firebase ([§6](#6-play-console--store-listing--policy), [§9g](#9g-privacy-policy--data-safety--update-both))~~
+- [x] ~~App content ▸ Target audience: general audience ([§6](#6-play-console--store-listing--policy))~~
+
+**Unity Cloud Dashboard** (done, reported 2026-12-05):
+
+- [x] ~~Google Play Games identity provider ([§2b](#2b-unity-cloud-dashboard--identity-provider))~~
+- [x] ~~In-App Purchasing enabled, Google Play license key pasted ([§3](#3-unity-cloud-dashboard--services))~~
+- [x] ~~Decoration event schemas, rows 10–14 ([§3a](#3a-unity-cloud-dashboard--analytics-event-manager))~~
+
+</details>
+
+<details>
+<summary><b>Closed (1)</b>: receipt validation, not doing it</summary>
+
+- ~~Optional: Google Play license key + **Receipt Validation Obfuscator** ([§7](#7-one-off-steps-back-inside-unity)).~~ **Closed
+  2026-12-05.** Purchases stay granted on trust; see [Tech debt & known gaps](#tech-debt--known-gaps).
+
+</details>
+
+## Game features not built yet
+
+From an audit of the code, the build scenes and the Home screen on 2026-10-04, plus items found
+since. In rough order of how much a player would notice:
+
+- **Nothing happens after level 100.** `WinPopup` clamps `currentLevel` to `maximumLevel - 1`, so a
+  player who beats 100 replays it forever with no message. Add a "more levels coming" screen, or
+  loop them back through randomised late levels.
+- **Frozen and hidden pieces are never explained.** Both arrive at level 15 with no tutorial. The
+  last tutorial is `Tutorial6` at level 14 (`Settings.GetNextLevelScene`). An ice cube that refuses
+  the finger is likely to read as a bug. Wanted: a one-time popup or a `Tutorial8` at level 15.
+- **Android back button does nothing.** Nothing reads `KeyCode.Escape`. Players expect back to
+  close the open popup, and on Home to ask before quitting.
+- **Home features from the UI kit that are switched off and have no logic behind them:** spin
+  wheel (`Button-Wheel`), daily reward (`Button-Daily`), 30-day reward (`Button-30-reward`), chests
+  (`Chests`, `Button-Chest-Locked`), messages, character, and the Hot Deal / Starter Pack
+  shortcuts. They are inactive in `Home.unity ▸ Page 2 ▸ Content-Home ▸ Sidebar / Sidebar Left /
+  Content-Center`. A daily reward is the usual retention hook for this genre, and the cheapest of
+  these to build.
+- **No reminder notifications.** Nothing tells a player their lives are full again or the free
+  unlimited window is ready. Would need the Mobile Notifications package.
+- **No Play Games leaderboard or achievements.** Sign-in is wired, but nothing is posted. Highest
+  level reached is the obvious leaderboard.
+- **No localisation.** There is no localisation system. The UI strings checked (SHOP, HOME,
+  Lives Shop, AD PRIVACY) are English, and dish names are Indonesian. Worth deciding whether the
+  first market wants an Indonesian UI.
+- **A Locked basket never asks for the level's last dish.** `MDropArea.SetOpen` picks the unlock
+  dish with `Random.Range(0, TotalVariation - 1)`. The int overload excludes the upper bound, so
+  the last type is never chosen. One character (`- 1` removed) fixes it, but on-screen level 4
+  (`currentLevel == 3`, `Tutorial3`) has a scripted locked basket next to that line — replay it
+  after.
+- **The unlock tutorials reveal a power-up button that cannot be pressed.** See [Part 3 ▸ Power-ups ▸ Open: the unlock tutorials reveal a button that cannot be pressed](#open-the-unlock-tutorials-reveal-a-button-that-cannot-be-pressed). Still present
+  2026-12-05.
+- **No analytics event for a mission claim** ([Part 3 ▸ Dish pool and the mission tab](#dish-pool-and-the-mission-tab)).
+- **Lives:**
+  - **No rewarded-ad route out of the out-of-lives gate.** `RewardedAdController` already serves
+    the win-screen double and the in-level revive, so "watch an ad for a life" would be a small
+    addition and softens the 30-minute wait.
+  - **The top bar shows the life count, not the regeneration timer.** There is one label on the
+    heart and the ∞ countdown already owns it. If you want "3 · 12:41", the label needs splitting.
+  - **Force-closing mid-level costs no life.** See [Part 3 ▸ Lives ▸ Possible change: charge at level start, refund on a win](#possible-change-charge-at-level-start-refund-on-a-win).
+- **No timed / limited offers.** The reference shop's "Limited Pack" has a countdown; the
+  SPECIAL PACK section here is a plain one-time `starter_pack` with no timer.
+- **The in-game Settings popup** (`Settings-Popup Food Sort.prefab`, shown during a level) has no
+  Restore / Ad Privacy / legal links. Only the Home one does.
+- **Boosters** are unimplemented and unsold. `GameSetting` still saves `totalBooster1..3` so old
+  save data survives, but nothing grants or spends them.
+
+<details>
+<summary><b>Done (1)</b>: mission progress counting</summary>
+
+- ~~**Mission progress is not counted.**~~ **Done 2026-10-04** — see "Mission progress" under
+  "Dish pool and the mission tab". Still open there: no analytics event for a claim.
+
+</details>
+
+## Tech debt & known gaps
+
+Trade-offs taken on purpose, and cleanups not yet done.
+
+- **Cloud Save trusts the client.** The snapshot is whatever the device uploads, so a modified
+  build can grant itself gold. Same trade-off as granting purchases
+  without receipt validation. The fix, if it ever matters: move balances into Economy, which is server-authoritative.
+- **Every life clock trusts the device clock.** Winding forward regenerates lives and ends an
+  unlimited window early; winding back extends the window, and rolling the date claims another
+  free 15 minutes. Same trust model as the save data generally. The fix, if it ever matters, is
+  a server timestamp.
+- **UGS, IAP and Cloud Save only exist when booting from Splash.** Play a scene directly and there
+  is no player id and no analytics. Left out of the bootstrap on purpose ([Part 4 ▸ Ads outside Splash ▸ Still Splash-only](#still-splash-only)).
+- **Editor Play mode reports analytics into production.** Gate `StartAnalytics` behind
+  `!Application.isEditor` if it starts skewing numbers ([Part 4 ▸ Analytics events](#analytics-events)).
+
+- **R8 / minification is off.** Worth turning on for a smaller DEX, but it needs a real device
+  smoke test — Play Games, AdMob, IAP and Play Review all rely on reflection, and a missing
+  keep-rule shows up as a crash in the release build only.
+- **Managed stripping is `Minimal`.** `Low` is Unity's default and would strip more, but Zenject
+  resolves by reflection, so anything above `Minimal` wants a `link.xml` and a device test.
+- **The HUD timer colours are wrong on purpose-looking numbers.** `new Color(219f, 219f, 219f, 1f)`
+  and `new Color(0f, 219f, 59f, 1f)` are 0-255 values in a constructor that wants 0-1, so they
+  saturate: the paused clock draws white and the running one cyan, not grey and green. Left exactly
+  as authored — dividing by 255 changes how the game looks, which is an art call.
+- **`lifeTimer` is dead weight.** It predates the lives system, is saved and synced, and only
+  `WinPopup` reads it. Removing it means a save-format change, so it was left alone.
+
+<details>
+<summary><b>Done / closed (4)</b>: receipt validation (closed), rating, anonymous cloud saves, Splash's demo login button</summary>
+
+- ~~**Receipt validation is not enforced.**~~ **Closed 2026-12-05: not doing it.** Purchases are
+  granted on trust; there is a `TODO` at the grant site in `IAPController.cs`, and no `Tangle`
+  file exists. Reopen if fraud ever shows up in the revenue.
+- ~~**A rating can never be confirmed.**~~ **Done, reported 2026-12-05.** Still true of the API:
+  Play's In-App Review card reports success whether or not it appeared, so never reward rating.
+  See [Part 3 ▸ Rate Us](#rate-us).
+- ~~**Cloud saves are only as good as the account.**~~ **Done, reported 2026-12-05.** Play Games
+  sign-in works, so a reinstall with the same Google account gets the same player id back.
+
+- ~~**`Splash` has a hidden `Button-Login`** opening a demo email/password popup.~~ **Gone**, checked
+  2026-12-05: no `Button-Login` left in `Splash.unity`. If anonymous players should be able to
+  upgrade, wire a button to `GameServicesController.LinkWithPlayGamesAsync()`.
+
+</details>
 
 ---
+
+# Part 2 — Console & store setup
+
+The console and web work, step by step. Open steps also appear in Part 1.
 
 ## 1. Google Play Console — in-app products
 
@@ -147,8 +359,8 @@ survives a reinstall — `IAPController` re-derives ads-removal from whichever o
 
 **Notes**
 
-- [ ] Mark every product **Active**.
-- [ ] The app needs at least one build uploaded to a track (Internal testing is fine) before the
+- [x] Mark every product **Active**. **Done, reported 2026-12-05.**
+- [x] The app needs at least one build uploaded to a track (Internal testing is fine) before the
       store returns prices. Products on a draft app report "unavailable".
 - Prices are a starting point — the game never displays hard-coded prices, it shows the store's
   localized price string. Changing a price in the console needs no code change, and no currency
@@ -175,20 +387,22 @@ Three places must agree: Play Console, Google Cloud, and the Unity Dashboard.
 
 ### 2a. Play Games Services
 
+> **Done, reported 2026-12-05.** Play Games sign-in works. The steps stay as the reference.
+
 **Grow ▸ Play Games Services ▸ Setup and management ▸ Configuration**
 
-- [ ] Create a Play Games Services project and link it to the app.
-- [ ] **Credentials ▸ Add credential ▸ type: Game server** → produces an **OAuth Client ID** and
+- [x] Create a Play Games Services project and link it to the app.
+- [x] **Credentials ▸ Add credential ▸ type: Game server** → produces an **OAuth Client ID** and
       **Client Secret**. Keep both; they go into Unity's dashboard in §3.
-- [ ] **Add credential ▸ type: Android**, linked to your signing certificate SHA-1.
+- [x] **Add credential ▸ type: Android**, linked to your signing certificate SHA-1.
   - Add your **release** SHA-1 and your **debug** SHA-1 as separate credentials, or sign-in will
     only work in one of the two build types.
   - If you use **Play App Signing**, use the SHA-1 shown under **Setup ▸ App signing**, *not*
     your upload key. This is the single most common reason sign-in works in a local build but
     fails from the Play build.
-- [ ] Add your Google accounts under **Testers** while the config is unpublished — sign-in fails
+- [x] Add your Google accounts under **Testers** while the config is unpublished — sign-in fails
       for anyone not on that list.
-- [ ] Copy the **Resources Definition** XML (*Configuration ▸ Get resources*). It has to be pasted
+- [x] Copy the **Resources Definition** XML (*Configuration ▸ Get resources*). It has to be pasted
       into Unity once — see §7.
 
 Getting the release SHA-1:
@@ -199,12 +413,14 @@ keytool -list -v -keystore publish.keystore -alias <your-alias>
 
 ### 2b. Unity Cloud Dashboard — identity provider
 
+> **Done, reported 2026-12-05.**
+
 **Unity Cloud Dashboard ▸ Player Authentication ▸ Identity Providers ▸ Add ▸ Google Play Games**
 
-- [ ] Client ID = the **game server** OAuth Client ID from §2a
-- [ ] Client Secret = its Client Secret
-- [ ] Enable the provider
-- [ ] Leave **Anonymous** sign-in enabled — the game falls back to it when Play Games is
+- [x] Client ID = the **game server** OAuth Client ID from §2a
+- [x] Client Secret = its Client Secret
+- [x] Enable the provider
+- [x] Leave **Anonymous** sign-in enabled — the game falls back to it when Play Games is
       unavailable or declined, so players who say no can still play.
 
 ---
@@ -214,34 +430,41 @@ keytool -list -v -keystore publish.keystore -alias <your-alias>
 Checked from the Editor on **2026-08-08** by running the game from `Splash` and watching the real
 services answer. What that run proved, and what it could not:
 
+- [x] **In-App Purchasing** — enable, and paste the **Google Play license key**
+      (Play Console ▸ Monetize ▸ Monetization setup ▸ *Base64-encoded RSA public key*).
+      **Not verifiable from the Editor**: `[IAP] 15 products ready` there is the built-in fake
+      store answering, not Google Play. This one only proves itself on a real device.
+      **Done, reported 2026-12-05.**
+- Economy is still unused; balances live in the Cloud Save snapshot instead.
+
+<details>
+<summary><b>Done (4)</b>: project link, Authentication, Cloud Save, Analytics</summary>
+
 - [x] ~~**Project link**~~ — `cloudProjectId 968e9456-…` and org `sinergi-studio` are set in
       `ProjectSettings.asset`, and the services resolved against them.
 - [x] ~~**Authentication** — enable.~~ **Working.** `UnityServices.State = Initialized` and
       sign-in returned a real player id (`[GameServices] Signed in as x2jfgKcQ… (anonymous)`).
-      Anonymous is expected in the Editor — Play Games has no Editor implementation, and the
-      Web App Client ID is still missing anyway (§0).
+      Anonymous is expected in the Editor: Play Games has no Editor implementation (and the Web
+      App Client ID had not been set yet at the time).
 - [x] ~~**Cloud Save** — enable.~~ **Working.** `CloudSaveService.Data.Player.SaveAsync` completed
       against the live service, and the boot sync read cleanly
       (`[CloudSave] No cloud record yet; uploading the local save.`). A load that errors logs
       "Download failed" instead, so a clean "no cloud record yet" is proof the service answered.
       The game writes one key, `player_save`, per player.
-- [ ] **In-App Purchasing** — enable, and paste the **Google Play license key**
-      (Play Console ▸ Monetize ▸ Monetization setup ▸ *Base64-encoded RSA public key*).
-      **Not verifiable from the Editor**: `[IAP] 15 products ready` there is the built-in fake
-      store answering, not Google Play. This one only proves itself on a real device.
-- Economy is still unused; balances live in the Cloud Save snapshot instead.
-- [x] ~~**Analytics** — enable the service, then register the nine custom event schemas.~~
-      **Done, reported 2026-10-04** — service on, schemas registered (§3a). Full
-      procedure in §3a below. **This is the remaining blocker on analytics data**: the client
-      sends all nine as of version code 6, but an event with no matching schema is rejected by
-      validation and never reaches a report, which looks identical to the SDK being broken.
+- [x] ~~**Analytics**: enable the service, then register the nine custom event schemas.~~
+      **Done, reported 2026-10-04.** Service on, schemas registered (§3a).
+
+</details>
 
 ---
 
 ## 3a. Unity Cloud Dashboard — Analytics Event Manager
 
-> **Done — reported 2026-10-04.** Steps 1–4 below are complete. They stay here as the reference
-> for adding a tenth event, or for checking a schema when an event goes missing.
+> **Done.** Events 1–9 reported 2026-10-04, events 10–14 (decoration) reported 2026-12-05. The steps stay here as the reference for adding an event, or for checking
+> a schema when an event goes missing.
+
+<details>
+<summary>Why this exists: version code 5 sent nothing</summary>
 
 **Why this exists:** version code 5 sent nothing at all, because
 `AnalyticsService.Instance.StartDataCollection()` was never called — since Analytics SDK 5.0 the
@@ -249,6 +472,8 @@ service ships inactive and collects nothing, not even the automatic standard eve
 call is made. It is called now (`GameServicesController.StartAnalytics`). That fix alone gets the
 **standard** events flowing. The **custom** events below additionally need schemas registered here
 before they will chart.
+
+</details>
 
 Dashboard is at **https://cloud.unity.com** ▸ project *DimsumSortJam* ▸ **Analytics**. Exact menu
 wording drifts between dashboard revisions — go by the names below, not by pixel position.
@@ -375,8 +600,13 @@ the Event Manager entry for a name or parameter-key mismatch against `GameAnalyt
 touching any code.
 
 ---
-
 ## 4. AdMob console
+
+**Everything here is done.** One thing worth remembering: when the banner "rarely shows", the
+first thing to check is the app's status in the AdMob console (expand the list below).
+
+<details>
+<summary><b>Done (6)</b>: App ID, ad units, banner inset, app status Ready, GDPR message, app-ads.txt</summary>
 
 - [x] ~~App ID~~ — `ca-app-pub-8590881680208951~1081208993`, set in
       `GoogleMobileAdsSettings.asset` and confirmed written into the androidlib manifest.
@@ -404,10 +634,15 @@ touching any code.
       publisher actually serving the ads. Still set the developer website in your Play listing to
       that domain, or the file is never looked for.
 
+</details>
+
 ### 4a. GDPR consent message
 
 > **Done — reported 2026-10-04.** The message is published; the steps below are kept for
 > reference (adding the US-states message, or re-publishing after a partner-list change).
+
+<details>
+<summary>The steps, and how to prove it works</summary>
 
 > **This is not something to build in the game.** The form's UI is authored in the AdMob console,
 > downloaded at runtime, and drawn by Google's SDK. A hand-built Unity popup would not be a
@@ -450,9 +685,14 @@ already runs the flow on boot from `Splash` and gates every ad-SDK start behind 
 and `Assets/Scripts/UI/PrivacyOptionsButton.cs` (on `Settings-Popup Food Sort Home.prefab`) already
 provides the "change your choice" entry GDPR requires, hiding itself where it is not required.
 
+</details>
+
 ---
 
 ## 5. Your website
+
+<details>
+<summary><b>Done (3)</b>: privacy policy, terms of use and app-ads.txt are live (fetched 2026-08-17)</summary>
 
 All three fetched and confirmed live on **2026-08-17**:
 
@@ -462,31 +702,40 @@ All three fetched and confirmed live on **2026-08-17**:
       the publisher actually serving the ads:
       `google.com, pub-8590881680208951, DIRECT, f08c47fec0942fa0`.
 
+</details>
+
 The privacy policy must disclose that the game uses **Google AdMob** (advertising ID, ad
 personalization), **Google Play Games** (account identifier), **Unity Gaming Services**
-(pseudonymous player id), **Google Play Billing** (purchase records), and **Google Analytics
-for Firebase** (app-instance id, advertising ID, app interactions; see §9g). Play's Data safety
-review checks that the policy actually covers what the app does.
+(pseudonymous player id, Cloud Save), **Unity Analytics** (gameplay events), **Google Play
+Billing** (purchase records), and **Google Analytics for Firebase** (app-instance id, advertising
+ID, app interactions; see §9g). Play's Data safety review checks that the policy actually covers
+what the app does.
 
-- [ ] **Two of those four are missing from the published page.** It covers AdMob and Play Games;
-      it says nothing about **Unity Gaming Services** or **Google Play Billing**. Add a line for
-      each — UGS stores a pseudonymous player id plus game progress on Unity's servers, and Play
-      Billing means purchase records. This has to agree with the Data safety form in §6.
+- [x] **The published page covers only AdMob and Play Games.** Add a line each for Unity Gaming
+      Services (a pseudonymous player id plus game progress stored on Unity's servers), Unity
+      Analytics, Google Play Billing (purchase records) and Firebase. This has to agree with the
+      Data safety form in §6.
 
 ---
 
 ## 6. Play Console — store listing & policy
 
-- [ ] **Policy ▸ App content ▸ Privacy policy** → the privacy-policy URL above.
-- [ ] **Data safety** form — declare data collected by ads and IAP. This is a review blocker if
+- [x] **Policy ▸ App content ▸ Privacy policy** → the privacy-policy URL above.
+- [x] **Data safety** form — declare data collected by ads and IAP. This is a review blocker if
       it disagrees with your privacy policy.
-- [x] ~~**Ads** declaration → *Yes, this app contains ads*.~~ **Done, reported 2026-10-04.**
-- [ ] **App content ▸ Target audience** → declare a **general audience** (not children).
+- [x] **App content ▸ Target audience** → declare a **general audience** (not children).
       Decided 2026-08-17. That matches the build: `tagForUnderAgeOfConsent` is `false` on the
       `Consent` object in `Splash.unity`, so the standard GDPR consent flow applies and
       personalized ads stay available.
       If that ever changes, three things move together — turn `tagForUnderAgeOfConsent` on
       (which disables personalized ads), redo this declaration, and revisit the Data safety form.
+
+<details>
+<summary><b>Done (1)</b>: Ads declaration</summary>
+
+- [x] ~~**Ads** declaration → *Yes, this app contains ads*.~~ **Done, reported 2026-10-04.**
+
+</details>
 
 ### Android permissions the build requests
 
@@ -509,10 +758,21 @@ appear in the merged manifest. If one shows up after adding an SDK, that is a ne
 disclosure — check `Temp/gradleOut/launcher/build/intermediates/merged_manifests/` after a build.
 
 ---
-
 ## 7. One-off steps back inside Unity
 
 Small tasks that pair with the console work above, listed so nothing is missed:
+
+- ~~Optionally set the **Google Play license key** and run
+      **Services ▸ In-App Purchasing ▸ Receipt Validation Obfuscator** to enable local receipt
+      validation.~~ **Closed 2026-12-05: not doing receipt validation** (Part 1 ▸ Tech debt).
+
+> [!WARNING]
+> Live ad units are now active in the Editor and in every build. **Never click your own ads** —
+> that is invalid traffic and can get the AdMob account suspended. While testing, either add
+> your device as an AdMob test device, or temporarily re-tick `useTestAd`.
+
+<details>
+<summary><b>Done (4)</b>: Play Games setup XML, Web App Client ID, AdMob App ID, banner ad units live</summary>
 
 - [x] ~~**Window ▸ Google Play Games ▸ Setup ▸ Android setup** → Resources Definition XML~~ — done.
       App ID `820043441288` and package `com.yourfavoritegamestudio.Jajanan` are written into
@@ -529,28 +789,28 @@ Small tasks that pair with the console work above, listed so nothing is missed:
       banner unit `ca-app-pub-8590881680208951/8740207165`. The rewarded ad in Game is also live
       (`…/2518293601`).
 
-> [!WARNING]
-> Live ad units are now active in the Editor and in every build. **Never click your own ads** —
-> that is invalid traffic and can get the AdMob account suspended. While testing, either add
-> your device as an AdMob test device, or temporarily re-tick `useTestAd`.
-- [ ] Optionally set the **Google Play license key** and run
-      **Services ▸ In-App Purchasing ▸ Receipt Validation Obfuscator** to enable local receipt
-      validation (see Known gaps). No `Tangle` file exists yet, so this has not been done.
+</details>
 
 ---
 
 ## 8. Testing
 
-- [ ] Upload a build to **Internal testing**. Prices only appear for an app with a release on a
+- [x] Upload a build to **Internal testing**. Prices only appear for an app with a release on a
       track, matching package name and version code.
-- [ ] **Setup ▸ License testing** → add tester Google accounts. They see real purchase dialogs
+- [x] **Setup ▸ License testing** → add tester Google accounts. They see real purchase dialogs
       marked *test* and are never charged.
-- [ ] Testers must be on **both** the internal-testing list and the Play Games testers list.
+- [x] Testers must be on **both** the internal-testing list and the Play Games testers list.
+
+<details>
+<summary><b>Done (1)</b>: consent debug settings back to release values</summary>
+
 - [x] ~~To see the consent form outside the EEA: on the `Consent` object in Splash set
       **Debug Geography** to `EEA` and add your device's hashed id to **Test Device Hashed Ids**
       (the Ads SDK prints it in logcat on first run). Set it back to `Disabled` for release.~~
       **Done, reported 2026-10-04.** Checked in `Splash.unity` the same day: `debugGeography: 0`
       (Disabled) and `testDeviceHashedIds: []`, so the release setting is in place.
+
+</details>
 
 **What a good first device run looks like in logcat:**
 
@@ -562,7 +822,8 @@ Small tasks that pair with the console work above, listed so nothing is missed:
 ```
 
 Fewer than 15 products means an ID mismatch or an inactive product in the console.
-`(anonymous)` instead of `(Google Play Games)` means §0's Web App Client ID is still missing.
+`(anonymous)` instead of `(Google Play Games)` means the Web App Client ID is the wrong OAuth
+client (the Android one rather than the game server one), or sign-in failed (§0, §2a).
 
 **Testing Cloud Save end to end:** play past a level or two, wait ~5 seconds for the upload
 (`[CloudSave]` logs it), uninstall, reinstall, and sign in with the same Google account. The
@@ -577,26 +838,29 @@ consent form never appears there. **Play from `Splash`** — starting in Home sk
 and leaves buy buttons disabled.
 
 ---
-
 ## 9. Firebase Analytics — Google Ads attribution & conversions
 
-Added 2026-10-07. **The code is done; nothing reaches Firebase until the console steps below are
-done.** Right now the app logs `[Firebase] App creation failed` at boot and carries on: no
-`google-services.json` exists anywhere in the project, so `FirebaseTracker.IsReady` stays false and
-every Firebase call is a silent no-op. Verified in Play mode on 2026-10-07: no exceptions, game
-unaffected.
+Added 2026-10-07. **The code is done and the config file is in (§9a).** What is left is the
+console linking in §9b–9e: until then Firebase logs gameplay events, but ad/IAP revenue and
+conversions do not reach Google Ads.
 
 **Why Firebase as well as UGS Analytics:** Google Ads app campaigns attribute installs and bid only
 on events that come from a **Firebase-linked GA4 property**. UGS Analytics stays the gameplay
 dashboard (§3a). The two run side by side, both behind the same consent answer.
 
-### 9a. Firebase project + config file — blocker
+### 9a. Firebase project + config file (done)
 
-1. [ ] **console.firebase.google.com ▸ Add project.** If the Play Games / OAuth Google Cloud
+<details>
+<summary><b>Done (5)</b>: project, Android app, <code>google-services.json</code>, Force Resolve, verified in Editor</summary>
+
+Project `jajanan-snack-sort-puzzle`. Steps 1–2 are implied by the config file in step 3, which
+names that project and the app's package.
+
+1. [x] **console.firebase.google.com ▸ Add project.** If the Play Games / OAuth Google Cloud
        project `820043441288` (§0) is yours, pick it under "Add Firebase to a Google Cloud project"
        so everything lives in one place. **Enable Google Analytics** when asked and create a new
        GA4 property (or pick an existing one).
-2. [ ] **Add app ▸ Android.** Package name **`com.yourfavoritegamestudio.Jajanan`**, exactly. The
+2. [x] **Add app ▸ Android.** Package name **`com.yourfavoritegamestudio.Jajanan`**, exactly. The
        SHA-1 is optional for Analytics; skip it.
 3. [x] **Download `google-services.json`** — **done 2026-10-07**: `Assets/google-services.json`, Firebase project `jajanan-snack-sort-puzzle` (app `1:302566838021:android:98fdeb65b2e1a2e53bb16c`), replacing the first file (`jajanan-ec91f`) the same day; package verified to match. Generated files present. and drop it anywhere under `Assets/`. `Assets/` itself
        is fine. On the next reload Firebase's editor tooling generates
@@ -610,13 +874,15 @@ dashboard (§3a). The two run side by side, both behind the same consent answer.
        `[Firebase] Consent applied: analytics=True, …`. If you still get `App creation failed`, the
        JSON's package name does not match the bundle id.
 
+</details>
+
 ### 9b. Link the money sources to Firebase
 
 Revenue is **not** logged by the game's code, on purpose. Both revenue events are collected
 automatically once these links exist, and logging them by hand as well would double the revenue
 Google Ads optimises against.
 
-- [ ] **AdMob ▸ Apps ▸ (Jajanan) ▸ App settings ▸ Link to Firebase.** Pick the project from 9a.
+- [x] **AdMob ▸ Apps ▸ (Jajanan) ▸ App settings ▸ Link to Firebase.** Pick the project from 9a.
       Then turn on **Impression-level ad revenue** in AdMob ▸ Settings. This makes AdMob log
       `ad_impression` with `value` and `currency` for every banner and rewarded impression. That
       is the event for a tROAS (return on ad spend) campaign.
@@ -671,7 +937,7 @@ once volume allows.
 | Analytics granted, GDPR region | on | granted | read from the player's TCF choices in the UMP form: purpose 1 → storage, 1+7 → user data, 3+4 → personalization |
 | Analytics denied | **off**, and `ResetAnalyticsData()` on withdrawal | — | — |
 
-- [ ] **The GDPR consent message in AdMob (§4a) must list Google as a vendor.** It does by default.
+- [x] **The GDPR consent message in AdMob (§4a) must list Google as a vendor.** It does by default.
       Do not remove it, or EEA ad signals read as denied.
 - [ ] **Decision, strict EEA compliance vs. attribution:** the native Firebase SDK starts *before*
       any Unity code, so on a brand-new install `first_open` is logged with default (granted)
@@ -691,10 +957,12 @@ once volume allows.
 
 ### 9g. Privacy policy & Data safety — update both
 
-- [ ] **Privacy policy (§5):** add **Google Analytics for Firebase**. It collects app-instance id,
+> **Done, reported 2026-12-05.**
+
+- [x] **Privacy policy (§5):** add **Google Analytics for Firebase**. It collects app-instance id,
       advertising ID, device and app-interaction data, and coarse location from IP. It is shared
       with Google for analytics and ad measurement/attribution.
-- [ ] **Data safety (§6):** under **App activity ▸ App interactions** and **Device or other IDs**,
+- [x] **Data safety (§6):** under **App activity ▸ App interactions** and **Device or other IDs**,
       add the **Analytics** and **Advertising or marketing** purposes, data *shared* with Google.
       No new Android permission is requested. Firebase relies on the existing `AD_ID`.
 
@@ -731,25 +999,12 @@ matching `GameAnalytics` method. Event names: snake_case, at most 40 characters.
 counted only once Firebase is ready and consent is not denied. A level won before init is counted
 the next time it is won, not lost.
 
-### EDM4U again — Firebase re-added the duplicate
-
-The Firebase `.unitypackage` brings its own **EDM4U 1.2.189** and dropped it into
-`Assets/ExternalDependencyManager/`. That is exactly the duplicate install removed earlier (see
-*External Dependency Manager — installed once, via UPM*). Fixed the same way: the UPM pin in
-`Packages/manifest.json` is bumped **1.2.188 → 1.2.189** to match Firebase, and the `Assets/` copy
-is removed. Unity showed a one-time "untrusted package" dialog for the new OpenUPM version, which
-blocked compilation until it was accepted. Verified afterwards: EDM4U loads once, from
-`Library/PackageCache`, `GoogleMobileAds.Editor` loads, `PlayServicesResolver` resolves, 0 console
-errors.
-
-- [ ] **When you upgrade Firebase in future, untick `ExternalDependencyManager` in the import
-      dialog.** If it sneaks in anyway, delete `Assets/ExternalDependencyManager/`, bump the UPM pin
-      to the version it carried, and force-reimport `Packages/com.google.external-dependency-manager`.
-- [ ] Firebase also imported `Assets/Plugins/iOS/Firebase/`, `Assets/Plugins/tvOS/` and
-      `Assets/Editor Default Resources/`. They are harmless on Android (iOS Build Support is not
-      installed). Commit them, so a future Firebase upgrade diffs cleanly.
-
 ---
+
+# Part 3 — How the game works
+
+Design notes for the game's systems: what each one does, why, and the traps around it. Bug fixes
+that are finished are folded into **Fixed** blocks.
 
 ## Lives
 
@@ -921,6 +1176,9 @@ on a loss, so a player on their last life can keep going as long as they keep wi
 
 ### Possible change: charge at level start, refund on a win
 
+<details>
+<summary><b>Not implemented, parked 2026-10-02.</b> The design, if it is ever picked up</summary>
+
 **Not implemented — parked 2026-10-02.** Lives are currently charged on the way *out* of a level
 (lose confirm, quit, restart). That leaves one hole: **force-closing the app mid-level costs
 nothing**, because no popup ever runs. The usual fix is to take the life when the level starts
@@ -959,17 +1217,11 @@ and hand it back when the level is won. Things to get right if this is ever pick
 
 Touches `GameController`, `GameSetting`, `AlertQuitPopup` and `LoseQuitPopup`.
 
+</details>
+
 ### Still to do
 
-- **No rewarded-ad route out.** `RewardedAdController` already exists for the win-screen double
-  and the in-level revive; offering "watch an ad for a life" on the gate would be a small
-  addition and softens the 30-minute wait.
-- **The top bar shows the life count, not the regeneration timer.** There is one label on the
-  heart and the ∞ countdown already owns it. If you want "3 · 12:41", the label needs splitting.
-- **Force-closing mid-level costs no life.** See "Possible change: charge at level start, refund
-  on a win" above.
-- **`lifeTimer` is now dead weight.** It predates all of this, is saved and synced, and only
-  `WinPopup` reads it. Removing it means a save-format change, so it was left alone.
+Moved to Part 1 ▸ *Game features not built yet* and ▸ *Tech debt & known gaps*.
 
 ---
 
@@ -1021,6 +1273,181 @@ does not replace the first, it just adds one, so re-grabbing a piece inside the 
 otherwise leave two of them writing `localScale` every frame. `Reset` clears `_moved` and the tween
 reference too, so a piece despawned mid-drag by a power-up cannot come back still believing it is
 held — the same pooling trap as everything above.
+
+## Stuck boards — the no-moves check, the rescue, and revives
+
+### A stuck board is sold a rescue, never given one
+
+There is **no free reshuffle**. When the board runs out of moves mid-level, `HandleNoMoves()` puts
+two things up for sale, and offers them in this order:
+
+1. **A closed basket**, if any is left — `ShowUnlockBasketPopup`, paid with coins or a rewarded ad.
+   Space is the real problem, so opening a basket is the fix that fits.
+2. **A reshuffle** — `ShowOutOfMove()` opens `Out-Of-Move-Popup`, and paying there is what
+   rearranges the board. Reached either because no basket is left to sell, or because the player
+   turned the basket down: the decline handler passed to `ShowUnlockBasketPopup` **is**
+   `ShowOutOfMove`.
+
+Turning down the basket is therefore not giving up — it is turning down one of two offers. Only the
+out-of-move popup's own Leave button ends the level, which keeps every way of losing a stuck board
+on a single route (and is why `_loseReason` is always set by the time the confirmation opens).
+
+`HandleNoMoves()` never reshuffles by itself. It only opens a popup.
+
+Note that the basket for sale is `DisplayedBasket.Closed`. `DisplayedBasket.Locked` is the other
+kind, which opens by matching the dim sum printed on it and is never sold, so
+`HasClosedBasketLeft()` deliberately ignores it.
+
+#### What counts as a move
+
+`HasAnyMove()` answers one question: **can the player still clear a basket that has plates under
+it?** A basket only gives up the plate it is standing on — and deals the next one — once its last
+dim sum has been dragged off it, so that is the move the game is made of. Three in a row is one way
+to get there, not the definition.
+
+Two rules do all the work:
+
+- **Only `Displayed` baskets are space.** A `Closed` basket has to be bought open, a `Locked` one
+  opens by matching its printed dim sum, and `CheckDropPosition` refuses a drop on either. Neither
+  is ever dealt any dim sums, so both used to read as **three free slots apiece** — two closed
+  baskets were enough to convince the game the board always had a move, and the stuck-board offer
+  never appeared at all. `IsPlayableBasket` also checks `activeInHierarchy`, because `SetUpBaskets`
+  deactivates the spares a smaller level does not need without touching their open flag.
+- **Space adds up across baskets.** Emptying a basket holding two pieces needs two free slots
+  *somewhere*, not one basket with exactly two holes — which is what the old check demanded, and
+  why it called perfectly playable boards dead. The basket's own holes are excluded: they are no
+  help in emptying it.
+
+The match route is kept, but it is space-aware. `HasReadyMatch` answers "three of these exist
+somewhere", which is the right question for lighting the magnifier button and the wrong one here:
+on a board with no hole left in it those three can never be gathered. `CanGatherThree` adds the
+missing half. Gathering onto the basket that already holds the most of a type is always the
+cheapest route — it needs room for the ones it is missing, and evicting its other pieces frees
+exactly that much room, so the only thing that can block the match is having nowhere to evict to.
+Write that out and the host's own holes cancel, leaving `free + held >= 3`.
+
+#### What a revive grants depends on how the level was failing
+
+Both revive popups (`Out-Of-Move-Popup`, `Out-Of-Time-Popup Variant`) share one script,
+`OutOfMovePopup.cs`. It does not decide what the player gets — it calls
+`GameController.GrantRevive()`, which reads `_loseReason`:
+
+| Failure | Granted |
+|---|---|
+| `OutOfTime` | `ReviveWithTime()` — +45s on the clock |
+| `OutOfMoves` | `ReviveWithReshuffle()` — the board is rearranged until it has a move |
+
+That split is the whole point: **adding seconds to a board with no legal move sells the player
+nothing**, which is exactly what the shared popup used to do. Keep new revive routes going through
+`GrantRevive()` rather than calling `ReviveWithTime()` directly.
+
+The out-of-move popup needed no art change — it already reads "GAME OVER / No more move available /
+REVIVE", and the coin cost is `GameSetting.ReviveCost` (600), written into the label on open.
+
+#### Two edges worth keeping
+
+- **A bad opening deal is not a sale.** `CreateLevel` calls `CheckInitialDealPlayable()`, not the
+  in-play check. The player has not touched anything yet, so a dead deal is the game correcting
+  itself: it reshuffles quietly and, if even that fails, leaves the board rather than opening
+  "GAME OVER" over a level nobody has played.
+- **Paying once is paying once.** `ReshuffleUntilPlayable(loseIfImpossible)` takes a flag for this.
+  After a paid revive it retries up to `maxReshuffleAttempts`, and if the pieces genuinely cannot
+  form a move it goes to the lose confirmation — deliberately **not** back to `ShowOutOfMove()`,
+  which would charge a second time for the same rescue.
+
+<details>
+<summary><b>Fixed</b>: the no-moves check was dead, and turning it on broke finishing a level</summary>
+
+### The no-moves check was dead
+
+Worth calling out separately, because it was not a performance problem — it was a correctness one
+hiding inside the same code.
+
+`GetDimsumsOnTop()` built a dictionary of every piece on the board, **threw it away**, and returned
+`new MDimSum[3]` — an array of three nulls, always length 3. `HasAnyMove()` opened with
+`if (GetDimsumsOnTop().Length > 0) return true;`, so it **always returned true on its first line**.
+Everything after it — the empty-basket arithmetic that is the actual "can anything still move"
+test — was unreachable.
+
+Two consequences, both silent:
+
+- `CheckIsGameNoMove()` is `if (HasAnyMove()) return;`, so **`HandleNoMoves()` could never run**:
+  no unlock-basket offer, no reshuffle, no out-of-move popup, however stuck the board was.
+- `ReshuffleUntilPlayable` re-checks `HasAnyMove()` between attempts, so it always concluded the
+  first shuffle had worked.
+
+`HasAnyMove()` now opens with `HasReadyMatch`, which is what the comment beside it always claimed
+it did, and `GetDimsumsOnTop` is gone. Verified in play mode: a full board of all-distinct types
+now reports `HasAnyMove=False`, and adding one triple flips it back to true. **This turns the
+whole out-of-moves flow on for the first time** — worth playing a stuck board once to see it fire.
+
+### ...and turning it on broke finishing a level
+
+Switching the rescue on for the first time exposed four defects that had never been able to run.
+The symptom was that **finishing a level** popped the unlock-basket offer or silently ran the
+shuffle power-up, with errors in the console. All four are fixed; they are recorded because each
+one is a trap that could be walked back into.
+
+**1. The check ran mid-drop, at a moment the board is never really in.** `OnEndDrag` removes the
+piece from its old basket and only places it in the new one on the *next line*:
+
+```csharp
+_prevDropAt.RemoveDimsum(_prevDropAtIndex, _dropAt);   // fired the no-move check
+DoDropPlaceAt(_dropAt, indexPos, true);                // the piece finally lands
+```
+
+`RemoveDimsum` called the check the instant a basket emptied, so the board was judged with the
+dragged piece on **no basket at all**. On the move that finishes a level the rest of the board is
+already cleared, so it correctly answered "no moves left" about a board one frame from winning.
+
+The fix is `GameController.RequestNoMoveCheck()` — everything in play calls that now, never
+`CheckIsGameNoMove()` directly. It defers a frame so the drop lands, then waits out any animation
+(`BoardIsBusy()`), then re-checks. Guarding alone would not have worked: at the moment the request
+is made the level is *not yet* decided — `DoAddProgress` has not run. Only the deferral gets the
+ordering right.
+
+**2. `_awardedTotal`, because `_currentTotal` lies for half a second.** The win is declared by the
+`DoAddProgress` tween landing, so for 0.5s after the winning match `gameStatus` still reads `play`.
+`_awardedTotal` is incremented synchronously, and `LevelDecided` reads it. Anything asking "is this
+level over" must use `LevelDecided`, not `gameStatus`.
+
+**3. The rescue was spending the player's power-up behind their back.** `HandleNoMoves()`
+reshuffled by calling `PowerUpRefeshItems()` — which spends a refresh power-up. So the game's own
+rescue **took the player's power-up without asking**, and once they had none it opened the *buy
+popup* instead, shuffled nothing, and burnt all five attempts against an untouched board.
+
+The mechanic is now split from the price: `ReshuffleBoard()` is the rearrangement on its own, and
+`PowerUpRefeshItems()` is `TryUsePowerup` + sound + `ReshuffleBoard()`. **Never call a
+`PowerUpXxx()` method from game logic** — those are button handlers and they charge.
+
+**4. The reshuffle walked three different basket lists.** It gathered leftovers from all of
+`baskets`, reset `_gameBaskets`, then redistributed across all of `baskets` again. `SetUpBaskets`
+deactivates the spares a smaller level does not need **but never clears their open flag** — verified
+live: `PlaceDrop (10)` and `(11)` sit there `active=False, open=Displayed`. The redistribute loop
+therefore called `BackToBottom` on an inactive object and `StartCoroutine` threw. Gathering from
+baskets that are never rebuilt also duplicated their pieces into the ones that are.
+
+All three steps now walk `GetBasketsToRebuild()` — `_gameBaskets` filtered to `Displayed` **and**
+`activeInHierarchy`. A basket's open flag is not proof it is in play; check `activeInHierarchy` too.
+
+#### A throw inside a coroutine is worse than it looks
+
+Two of these produced `ArgumentOutOfRangeException` — `CreateDimsum` indexing `arrayDimsums[0]` on
+an empty deal, and `CreateDimsumFromTray` indexing `trayList[^1]` after `DrawToTop` emptied it
+(the rebuild only refills it 2s later, so a basket completing a match inside that window has rows
+waiting and no plate to deal them from).
+
+The throw is the real damage, not the error line. It unwinds the coroutine **before the flag at
+the bottom is cleared**, so `_rebuildRoutine` / `IsClearing` stay set forever — and
+`ReshuffleUntilPlayable` and `CheckNoMoveWhenSettled` both *wait on those flags in a loop*. One
+exception permanently wedged the rescue for the rest of the level. Both routines now clear their
+flag in a `finally`, and both indexers are guarded.
+
+**Any coroutine that raises a "busy" flag must lower it in a `finally`.**
+
+</details>
+
+---
 
 ## Frozen and hidden jajanan
 
@@ -1120,7 +1547,7 @@ turn the refresh power-up into a way to buy information.
 
 ### The no-moves check had to learn about ice
 
-See *"What counts as a move"* below for the pre-ice rules. Frozen pieces changed two of them:
+See *"What counts as a move"* under *Stuck boards* above for the pre-ice rules. Frozen pieces changed two of them:
 
 - A basket with **any** frozen piece can no longer be emptied, so it is skipped as a clearing
   candidate — even though it still counts as occupied space.
@@ -1195,6 +1622,8 @@ The Talam rows were wrong until 2026-10-04: the dome froze as the bowl and the s
 
 > Imported art defaults to **100 PPU / Multiple**. Normal dish sprites in this project are
 > **250 PPU / Single** (180 for plate variants); frozen sprites each have their own PPU (see step 3).
+
+---
 
 ## Power-ups — gating, spending, and the buy popup
 
@@ -1294,6 +1723,442 @@ despite the class being called `PlayTopBar`. The level is paused while the popup
 `popupBuyPowerup` is wired on the `GameController` in **all eight play scenes** (`Game` +
 `Tutorial1..7`) and on `Ctrl.prefab`. The scenes' `Ctrl` objects are **not** prefab instances, so
 each one has to be wired separately — setting it on `Ctrl.prefab` alone changes nothing.
+
+## Power-up row order
+
+The four power-up buttons along the bottom read **left to right in unlock order**: magnifier
+(Lv.2), package (Lv.7), hourglass (Lv.10), shuffle (Lv.14). Before 2026-09-25 they sat in slot
+order — package, magnifier, shuffle, hourglass — so the first one a player unlocked was second
+from the left and the row made no sense as a progression.
+
+### Where the order lives
+
+One place: the sibling order of the four children of `ScrollRect-Toolbar/Viewport/Content` in
+**`Assets/Prefabs/UI/Panel-Game.prefab`**. That Content is a `HorizontalLayoutGroup`, so sibling
+order *is* left-to-right order, and all eight play scenes (Game, Tutorial1–7) are instances of that
+prefab with **no order overrides** — editing the prefab moves the row everywhere at once.
+
+The slot numbering never changed. `powerUpBtn1` is still the package and `GameSetting.GetPowerup(1)`
+still counts packages; only where they sit changed. Nothing that addresses a power-up by slot
+needed touching.
+
+### The tutorial covers are separate copies
+
+Tutorial2, 5, 6 and 7 each introduce one power-up. Their `UseItem1` cover holds its **own duplicate**
+of the toolbar — not a prefab instance — drawn above the dimming layer so the new power-up stays
+lit while the rest of the screen goes dark, plus a `DownArrow` pointing at it. Those four copies
+were reordered to match. **A change to the prefab row does not reach them**; they have to be done
+by hand.
+
+| Scene | Entered from level | Unlocks | Position in the row |
+|---|---|---|---|
+| Tutorial2 | 1 | power-up 2, magnifier (Lv.2) | 1st |
+| Tutorial7 | 6 | power-up 1, package (Lv.7) | 2nd |
+| Tutorial5 | 9 | power-up 4, hourglass (Lv.10) | 3rd |
+| Tutorial6 | 13 | power-up 3, shuffle (Lv.14) | 4th |
+
+### The arrow is placed by hand
+
+Each cover's `DownArrow` is positioned manually in the editor (`Canvas/UseItem1/DownArrow`). The
+runtime `TutorialPowerUpPointer` that used to re-centre it was removed on 2026-10-01. Caveat: the
+toolbar stretches with the screen (`childForceExpandWidth`, CanvasScaler `match = 0.5`), so a
+hand-placed arrow lines up exactly only at the aspect ratio it was authored at.
+
+### If you change an unlock level
+
+`Settings.minLevelPowerup1`..`4` are the source of truth, but the row order is *authored*, so
+changing a constant silently leaves the row — and every tutorial arrow pointing into it — wrong.
+`PlayTopBar.ValidateSlotOrder` catches that: an editor-only check that logs, on entering Play mode,
+the exact order the row should be in. To fix, reorder the prefab's Content children, then the
+duplicate row in each of the four covers, and move each cover's DownArrow by hand.
+
+> **That warning is easy to miss in this project.** `Debug.LogWarning` does not come back through
+> the MCP `read_console` tool here — `Debug.Log` does. Read it in the Unity console window, or
+> capture it with `Application.logMessageReceived`.
+
+<details>
+<summary><b>Verified 2026-09-25</b></summary>
+
+### Verified 2026-09-25
+
+All eight scenes report `Lv2 Lv7 Lv10 Lv14` left to right, for both the real row and the four cover
+copies. In Tutorial7 at `currentLevel = 6` the arrow stayed exactly centred on the package
+(0.00 offset) while the row was forced to widths 1075, 1775 and 2275 — the neighbouring slots moved
+away proportionally, the arrow did not. The order guard was confirmed to fire once when the row is
+scrambled and stay silent when it is correct.
+
+</details>
+
+## Power-ups — the empty-target crash
+
+A press in the 0.15s window after the board's last triple cleared used to spend a power-up and
+then lock the whole power-up row for the rest of the level. Now the row refreshes every frame,
+targets are gathered before anything is spent, and the effect can never leave the row locked.
+
+<details>
+<summary><b>Fixed 2026-09-25</b>: what happened, and the fix</summary>
+
+Fixed 2026-09-25. Symptom:
+
+```
+IndexOutOfRangeException: Index was outside the bounds of the array.
+PowerUpAnimationEffect+<DoAnimateSuckPowerRoutine>d__15.MoveNext ()
+  (at Assets/Scripts/GameObjects/PowerUpAnimationEffect.cs:85)
+```
+
+### What happened
+
+`PowerUpSuckPackage` spent the power-up first and gathered its targets second, passing
+`GetDimsumReadyOnTop()` straight through. That returns an **empty array** when the board holds no
+triple, and a second later the routine read `positionDimsums[0]`.
+
+The button is supposed to be greyed out in that state — `PlayTopBar` gates both match-driven
+power-ups on `HasReadyMatch` — but it re-checks on a **0.15s poll**, not the instant the board
+changes. So there is a ~150ms window after the last triple clears in which the button is still
+live. A press landing there was all it took.
+
+### Why it was worse than one exception
+
+The throw happened *after* `DoAnimateSuckPower` had already switched the effect object on, and it
+skipped the line at the end of the routine that switches it off. `GameController.PowerupRunning`
+is nothing more than "is that object active", and `PlayTopBar` greys the entire row — all four
+buttons and the "+" badges — while it is true.
+
+So one mistimed press **cost a power-up and then killed every power-up button for the rest of the
+level**. Confirmed live in the crashed session that reported it: `PowerupRunning=True`,
+`HasReadyMatch=False`, effect object still active, all four buttons `interactable=False`.
+
+### Closing the window that allowed it
+
+The match gate itself was never missing — `PlayTopBar.RefreshInteractable` has always computed
+`usable = unlocked && levelRunning && !powerUpRunning && (!NeedsMatch[i] || hasMatch)`, with
+`NeedsMatch = { true, true, false, false }`: package and magnifier need a triple on the board, the
+shuffle and the timer do not. What was missing was *immediacy*. That refresh only ran on the
+0.15s poll, so the button stayed lit for up to a refresh interval after the board's last triple
+went.
+
+`RefreshInteractable` now runs **every frame**, outside the poll. The reason it did not before was
+cost, and that turned out to be misjudged: `HasReadyMatch` measures **0.76 us per call** on a
+30-slot board — about 0.005% of a frame at 60fps — so the poll was saving roughly nothing in
+exchange for the hole it left. The counters stay on the poll, because those format strings and walk
+the held/in-flight bookkeeping for a number that changes a handful of times a level.
+
+Writes are guarded by `SetInteractable`, which skips the assignment when the value has not moved:
+setting `Selectable.interactable` re-runs its colour transition either way, and this now touches
+eight buttons every frame.
+
+### The fix, in two layers
+
+**Gather before spending** (`GameController.PowerUpSuckPackage`, `PowerUpMagnifier`). Targets are
+collected first and the call returns early if there are none — the player is not charged for a
+press the UI meant to refuse. The buy popup is unaffected: that is the separate "+" badge, which
+never routed through here.
+
+**The effect cannot lock the row** (`PowerUpAnimationEffect`). Independently of the caller:
+
+- `DoAnimateSuckPower` / `DoAnimateMagnifier` refuse an empty or all-null list *before* switching
+  the object on.
+- The type is read from the first surviving target instead of element zero, and every loop skips
+  entries that have gone — a second or more passes inside these routines and the board can clear a
+  piece while they run.
+- All four routines wrap their body in `try/finally` with the deactivation in the `finally`, so an
+  exception can never again leave the row stuck. An exception thrown inside a coroutine unwinds
+  through `MoveNext`, so the `finally` does run.
+
+One bad frame should cost an animation, not the rest of the level.
+
+### Verified
+
+Against the fixed build, with no exceptions logged:
+
+| Case | Result |
+|---|---|
+| `DoAnimateSuckPower(empty)` | no throw, effect never activates, `PowerupRunning=False` |
+| `DoAnimateSuckPower(3 nulls)` | same |
+| `DoAnimateMagnifier(empty)` | same |
+| `PowerUpSuckPackage()` with no triple | package count unchanged — not charged |
+| `PowerUpMagnifier()` with no triple | not charged |
+| `PowerUpSuckPackage()` with a triple | charges 1, effect runs, and `PowerupRunning` returns to false when it ends |
+| last triple removed | magnifier goes `interactable=False` on the **next frame** |
+| triple restored | back to `interactable=True` on the next frame |
+| poll blocked 9986s, button forced to the wrong value | corrected anyway — proves the per-frame path, not just the polled one |
+
+The no-triple state was forced by nulling `_gameBaskets`, which is what makes `FindReadyMatchType`
+return -1 — the same condition as the poll gap, without having to hand-play a board empty.
+
+</details>
+
+### Open: the unlock tutorials reveal a button that cannot be pressed
+
+Found while verifying the above, **not fixed** — it is a separate bug and nobody has asked for it
+yet.
+
+Each unlock tutorial runs at the level *before* the one that unlocks its power-up: Tutorial7 is
+played at `currentLevel = 6` and the package unlocks at `minLevelPowerup1 = 7`.
+`CloseTutorialCover` calls `PlayTopBar.ShowTutorialPowerUp`, which swaps the padlock for the live
+icon — but only the icon. `RefreshInteractable` still computes `unlocked = currentLevel >= minLevel`,
+which is `6 >= 7`, so the button stays **non-interactable** for the whole tutorial.
+
+Measured in Tutorial7 at `currentLevel = 6`: `activeRootShown=True`, `interactable=False`, with a
+triple on the board. So the tutorial reveals the new power-up, points an arrow at it and captions
+it "Clear 1 group of food", and the player cannot press it. It only becomes usable on the next
+level.
+
+The fix, when it is wanted, is to let the tutorial reveal count as unlocked for that slot — the
+same condition `ShowTutorialPowerUp` already tests (`currentLevel == minLevel - 1`) — rather than
+having the reveal and the gate disagree.
+
+---
+
+## The basket unlock offer
+
+<details>
+<summary><b>Fixed 2026-09-26</b>: the offer never appeared in the tutorial scenes</summary>
+
+Fixed 2026-09-26. The offer was never appearing in the tutorial scenes: tapping a Closed basket
+there just opened it, free and silently.
+
+**Cause was scene wiring, not logic.** `GameController.ShowUnlockBasketPopup` falls back to
+unlocking for free when `popupUnlockBasket` is unassigned — better than swallowing the tap — and
+**all seven tutorial scenes had it `NULL`**. Only `Game` was wired. Three of those scenes actually
+deal a Closed basket, so the bypass was reachable in normal play:
+
+| Level | Scene | Baskets dealt (`LevelData.firstDisplayed`) |
+|---|---|---|
+| 6 | Tutorial7 | `DDDDDDDCDDLD` — one Closed |
+| 9 | Tutorial5 | `DDDDDDDDDLCL` — one Closed |
+| 13 | Tutorial6 | `LCLDDDDDDDDD` — one Closed |
+
+All eight scenes now reference `Assets/Prefabs/UI Popups/Unlock-Basket-Popup.prefab`. Tutorial1–4
+deal no Closed basket, so wiring them changes nothing today and stops the hole reopening if their
+level data ever gains one. The fallback now logs a warning naming the scene, so a missing reference
+announces itself instead of quietly giving baskets away.
+
+</details>
+
+### The "watch an ad" button was already gated
+
+`AdRewardButton` on `Button-Use-Video` greys the option — `interactable = false`, alpha `0.45` —
+whenever no rewarded ad is loaded, polling `RewardedAdController.IsAvailable` every 0.25s. It was
+correctly wired in the prefab all along (`watchAdGate`); it simply never got the chance to run,
+because the popup it lives on was never shown.
+
+Two things to know when testing it:
+
+- **In the Editor the button never greys.** `RewardedAdController.IsAvailable` is hardcoded `true`
+  under `UNITY_EDITOR` so the three ad flows stay exercisable in Play mode, and `AdRewardButton`
+  also treats a missing controller as available — which is what you get entering a gameplay scene
+  directly, since the controller lives in Splash. On device neither applies and the gate reads
+  `IsReady`.
+- **The 0.25s poll is deliberate and fine here**, unlike the power-up row's. `IsReady` is a JNI hop
+  on Android, and a press landing in the stale window costs nothing: `ShowAd` finds no ad, runs
+  `onUnavailable`, and the gate re-greys itself. Nothing is spent and nothing throws.
+
+## Character requests — no repeated item in one bubble
+
+A character asking for two items used to show the same dish twice. Every request now names
+different dishes, and an on-top request still leads with a dish the player can hand over.
+
+<details>
+<summary><b>Fixed 2026-09-26</b>: cause, fix and verification</summary>
+
+Fixed 2026-09-26. A character asking for two items showed the same dim sum twice.
+
+`StartShowCharacter` took `N` items off one list. For `getOnTopOnly` requests that list came from
+`GetDimsumReadyOnTop()`, which returns **the three pieces of a single matching type** — it is the
+match-triple finder the magnifier and package use. Shuffling three identical types and taking two
+returns that type twice, every time. Measured on the level 9 board: `[5,5]` on four runs out of
+four.
+
+The other branch was already fine — `GetAvailableDimsums()` is built on a dictionary keyed by type,
+so it holds one entry per type.
+
+**26 of the 223 authored requests are multi-item with `getOnTopOnly`**, so every one of them showed
+a duplicate.
+
+`PickRequestItems` now builds the order type by type. `getOnTopOnly` means "ask for something the
+player can hand over right now", so the on-top type still **seeds** the request and that promise
+holds for the first item; the rest of the board tops the order up with types not already asked for.
+It also covers a case the old code got wrong in the other direction: `getOnTopOnly` with no triple
+on the board used to hand the character an empty bubble, and now falls through to what is
+available.
+
+Single-item requests are unchanged by construction — one pick from the same source as before.
+
+### Verified on the level 9 board
+
+| Request | Result |
+|---|---|
+| `getOnTopOnly`, 2 items, x6 | `[5,7] [5,2] [5,7] [5,8] [5,2] [5,2]` — all unique, on-top type 5 always first |
+| `getOnTopOnly`, 3 items, x3 | `[5,2,10] [5,8,7] [5,10,2]` — all unique |
+| not `getOnTopOnly`, 3 items | unique, as before |
+| `getOnTopOnly`, 1 item | `[5]` — identical to old behaviour |
+| **old code, 2 items, x4** | `[5,5]` every time |
+
+</details>
+
+---
+
+## Dish pool and the mission tab
+
+`GameSetting.dimsumSprite` holds **every sprite in `Assets/Sprites/Jajanan` exactly once — 79
+dishes** (2026-10-04). Every colour and every plate/single version is a separate dish in play:
+Bolu Kukus pink and Bolu Kukus hijau must be sorted apart, and so must `RISOL 1` and
+`RISOL 3 - plate`.
+
+How a level picks its dishes (`GameController.BuildLevelSprites`):
+
+- **Levels 1–25** use only the **first `TotalVariation` entries**, shuffled. The first 16 entries are
+  therefore load-bearing: they are the dishes those levels were tuned with. Do not reorder or
+  replace entries 0–15.
+- **Level 26 on** (`GameSetting.randomDishPoolFromLevel`, a level number as the player sees it)
+  draws `TotalVariation` dishes **at random from the whole list**. Order past entry 15 no longer
+  matters, and a new dish is reachable the moment it is appended.
+
+The list used to repeat four dishes (Putri Mandi, Onde Onde, Maksuba, Bolu Kukus coklat). The
+first repeat sat at index 27, inside level 49–50's range, so those levels could deal two different
+types wearing the same picture. The repeats are gone.
+
+**`SpriteCompleteBasket` reads `currentDimsumSprites`, not `dimsumSprite`.** A piece's type is an
+index into the level's shuffled picks, so the master list was the wrong array; the
+basket-complete flourish drew a different dish from the one just matched. Anything new that
+turns a `dimsumType` into a picture must use `currentDimsumSprites` too.
+
+**The mission tab** (`MissionsListController` on `Home.unity ▸ Page 3`) lists **58 missions — one
+per dish name**, not per sprite. Colour and plate variants count toward the same mission, and the
+row's icon cycles through them every 1.2s (`MissionItemView.variantCycleSeconds`). Talam and Talam
+Kotak are separate missions — different dishes, not colours of one.
+
+### Mission progress
+
+- **Counting.** Every match adds **3** to that dish's count (`GameController.RecordMissionMatch`,
+  called from `CheckClearDimsum`, so the suck-package power-up's match counts too). Counts are
+  kept **per sprite name** in `GameSetting.missionProgress`. A mission's bar is the **sum over its
+  icon and every variant icon**, which is how pink, coklat and plate Bolu Kukus all fill one
+  mission. The grouping lives only in the mission list in `Home.unity`. Regroup there, and the
+  save needs no change.
+- **Only a won level counts.** A level's matches wait in `_pendingMissionProgress` and are
+  banked by `CommitMissionProgress` **at the moment of the win**. That runs in the same place the
+  `levelCompleted` analytics event fires, and it saves right away, so killing the app on the win
+  screen loses nothing. A level that is lost, quit or restarted drops its matches. Tutorial
+  levels count.
+- **Saving.** Progress goes into PlayerPrefs as JSON (`missionProgress`) and into the Cloud Save
+  snapshot (`SaveSnapshot.missionProgress`). A cloud download takes it **wholesale**, like gold —
+  a claim moves both together, so merging the higher count per dish would hand back progress
+  already paid for. Snapshots from before missions existed carry null, and leave local progress
+  alone.
+- **Claiming.** At `targetCount` (120 on every mission) the reward button lights up. Claim adds
+  `rewardCoins` (200) to gold, empties that mission's bar back to 0, and saves once, so the
+  payout and the reset cannot be split by a crash. The mission can then be farmed again. Counts
+  can run past 120 before a claim, and the overflow is discarded with the reset.
+- **The field is serialized into `Setting.asset`**, like `totalGold`, so it survives the Editor's
+  domain reload when Play starts from a scene other than Splash. Testing in the Editor therefore
+  leaves counts in the asset — clear `missionProgress` on `Setting.asset` before committing, the
+  same housekeeping as gold.
+
+### The tab badge
+
+A red bubble on the Missions tab counts the missions that are full and waiting to be claimed
+(`UI/MissionTabBadge.cs`, on `HorizontalPagination - ScrollRect` in `Home.unity`). It is the kit's
+own `Alert-Bubble`, already present on every tab button. Three things about it are not obvious:
+
+- **It cannot be set up on the tab button in the scene.** `PagedRect.UpdatePagination` returns
+  every tab button to a pool and hands them out again on each page change. The object that is
+  "page 3" now was "page 1" a moment ago, so a badge edited onto `Button - Page 3` would wander to
+  the wrong tab. The badge finds the Missions button each frame by the name PagedRect gives it
+  (`"Button - Page 3 "`, page number in `missionsPageNumber`) and switches off the bubble on every
+  other button.
+- **The kit ships the bubble at 1% scale** and ignores it in the button's row layout. The badge pins
+  it to the corner (`cornerOffset`), takes it out of the layout so it does not push the icon aside,
+  and pops it in to `bubbleScale` (1.3).
+- **It hides while the Missions tab is open.** The current-page button comes from a different
+  template, with no bubble. That is fine, because the player is already looking at the list.
+
+It recounts when Home loads and after every claim (`MissionsListController.ProgressChanged`).
+Progress only grows on a won level, and that always returns through a fresh Home, so nothing else
+needs to raise the event.
+
+<details>
+<summary><b>Verified in Play mode on 2026-10-04</b></summary>
+
+Verified in Play mode on 2026-10-04:
+- With two full missions and one at 60/120, the badge read **2**, on the book tab's top-right
+  corner. It vanished on the Missions page. After a claim and a move to the Shop page, it came
+  back on the reshuffled button reading **1**.
+- Two Kue Cubit matches and one Kue Lumpur match counted nothing before the win, and 6 and 3
+  after it, saved to PlayerPrefs.
+- The numbers survived a reload and showed on the tab (6/120, 3/120).
+- A mission below 120 refused its claim. At 120/120 the claim paid 5,000 → 5,200 and reset the
+  bar to 0 (saved). A second tap paid nothing.
+- Pink and coklat-plate Bolu Kukus summed into the one Bolu Kukus mission.
+
+</details>
+
+## Levels 51–100 and the level builder
+
+`GameSetting.maximumLevel` is **100**, and `allLevelData` holds `Level_001`–`Level_100`. Winning
+level 100 replays level 100. See Part 1 ▸ *Game features not built yet*.
+
+### The builder
+
+Open `Assets/Scenes/LevelCreator.unity`, select the `LevelCreator` object, and drag a `LevelData`
+asset into **Level Data**. Then:
+
+- **Load From Level** copies that level's current settings into the recipe — the easy way to make
+  a level "like level 40, but harder".
+- **Create Level** rewrites the **whole** asset from the recipe: rows, which baskets start Open /
+  Locked / Closed, how many rows each basket holds, the customers, and the **frozen / hidden
+  counts**. It is undoable (Ctrl+Z) and saves the asset.
+- **Seed** `0` builds a new layout every press. Any other number always builds the same level, so
+  a level you like can be rebuilt exactly.
+
+Frozen and hidden are **counts**, not positions, because the game picks which pieces carry them
+every time the level loads (`GameController.ApplyBoardModifiers`). The builder has nothing to place.
+
+The rules come from the hand-made levels 21–50, and `Commons/LevelGenerator.cs` enforces them:
+
+- every dish appears in whole triples, and every dish at least once;
+- no row is ever three of one dish, which would clear itself on landing;
+- the free space on the board is the **single** and **double** rows — the recipe's
+  `singleRows` / `doubleRows`. Six and six (18 empty slots) is what levels 35–50 use. More makes a
+  level easier;
+- rows are split evenly over the baskets that start Open. Locked and Closed baskets start empty;
+- customers arrive at even fractions of the pieces cleared. Orders run 2, 1, 2 items, and every
+  fourth one asks for something already on top.
+
+The builder used to write only the rows. Baskets, rows per basket, customers and frozen / hidden had
+to be typed into the asset by hand. It also had two off-by-one bugs: the empty slot could never be
+the third, and the last piece in the pool was never picked.
+
+`Assets/Editor/LevelConfigEditor.cs` (*Game Config ▸ LevelConfigEditor*) is an **older,
+separate builder**. It writes only rows, to a fixed `NewLevelData.asset`, and knows nothing about
+baskets, customers or frozen / hidden. Use the scene builder; delete the old window when convenient.
+
+### The 51–100 curve
+
+Built on 2026-10-04 by the generator, with seed `1000 + level number`, so any one can be rebuilt
+identically. The timer is a fixed 5 minutes on every level, so the piece count is deliberately
+**capped**, and difficulty comes from pressure instead:
+
+| | Level 50 | Level 51 | Level 100 (regular, i.e. 99) |
+|---|---|---|---|
+| Pieces | 183 | 186 | 213 (+3 every 5 levels) |
+| Dish types | 28 | 28 | 45 |
+| Frozen / hidden | 12 / 20 | 12 / 20 | 18 / 30 |
+| Locked / Closed baskets | 2 / 1 | 2 / 1 | 3 / 2 (3 locked from 71, 2 closed from 90) |
+| Customers | 8 | 8 | 9 |
+
+**Every 5th level (55, 60 … 100) is a breather:** 30 fewer pieces, 3 fewer types, half the frozen
+and hidden, one Locked and one Closed basket, and 9 single rows instead of 6. Without it, 50 levels
+of uninterrupted ramp would be a wall.
+
+**Not yet play-tested beyond a smoke test.** Level 99 was loaded in play mode on 2026-10-04: it
+dealt cleanly with no errors, and drew its 45 dishes from the whole pool. Whether 91–99 are *fair*
+is unknown. They have only 7 open baskets for 76 rows, so the closed basket is likely to be needed.
+Play a few and adjust `lockedBaskets` / `closedBaskets` / `singleRows` with the builder if they
+feel unwinnable.
+
+---
 
 ## Profile
 
@@ -1562,10 +2427,16 @@ it. Rendering the canvas camera to a `RenderTexture` works when the Game view wi
 All the copy uses TMP **auto-sizing** (message 24–46, buttons 24–42), so a longer line shrinks to
 fit rather than overflowing the card.
 
+---
+
+# Part 4 — Services internals
+
+How analytics, consent, ads and the boot work in code, and how to verify them.
+
 ## Analytics events
 
-This is the **code** side. The console work — enabling the service and registering the schemas —
-is **§3a**, and is still outstanding.
+This is the **code** side. The console work, enabling the service and registering the schemas,
+is **§3a**, and is done for all fourteen events.
 
 Version code 5 sent **nothing at all**, not even the automatic standard events, because
 `StartDataCollection()` was never called; since Analytics SDK 5.0 the service ships inactive until
@@ -1576,7 +2447,8 @@ All custom events go through `Commons/GameAnalytics.cs`, the only file that name
 must both be true for an event to reach a chart:
 
 1. The client calls it — **done**, call sites below.
-2. A schema with the exact name and parameter keys exists in Event Manager — **not done**, §3a.
+2. A schema with the exact name and parameter keys exists in Event Manager. **Done** (the nine
+   below on 2026-10-04, the five decoration events in §3a on 2026-12-05).
 
 | Event | Parameters | Fired from |
 |---|---|---|
@@ -1712,12 +2584,17 @@ already following the player through every scene. What made the banner *rarely* 
 everything upstream of it being fragile: one bad network moment at launch and the session had no
 ads, with nothing in logcat to say why. Four causes, all fixed on 2026-09-12:
 
+<details>
+<summary><b>Fixed 2026-09-12</b>: the four causes, and what was done about each</summary>
+
 | What went wrong | Where | What it did | Fix |
 |---|---|---|---|
 | **UMP lookup failed once → no ads all session.** `ConsentInformation.Update` was called exactly once; on failure `CanRequestAds()` read false and `WhenAdsAllowed` **dropped** the SDK-init action. `MobileAdsSdk._initializing` stayed true forever. | `ConsentController` | Every retry the banner and rewarded controllers have never ran, because the SDK they wait on never started. First launch on a flaky connection is exactly when this bit. | Failed lookups retry with backoff (10s → 60s cap). Init waiters are **held**, not dropped, and released the moment a later update says ads are allowed — including the player changing their answer in Privacy options. |
 | **Threading rested on an obsolete flag.** `MobileAds.RaiseAdEventsOnUnityMainThread` is `[Obsolete]` in plugin 11.3.0. | `MobileAdsSdk`, both controllers | If a callback landed off-thread, `OnBannerAdLoaded → SafeAreaPanel` moved a RectTransform from a JNI thread, threw, and the exception was swallowed inside the callback. Timing-dependent, so it looked random. | Every ad and consent callback is marshalled explicitly through `MainThreadDispatcher.Run` — inline when already on the main thread, next frame otherwise. The flag is still set (harmless, `#pragma`-silenced) but nothing depends on it. |
 | **No load watchdog.** A `LoadAd` that never called back — the SDK does not promise one — left the banner with no retry scheduled, and the rewarded `_isLoading` stuck true, which gates every future request. | Both controllers | Dead for the session, every "watch an ad" button greyed out. | 30s watchdog per request; no callback is treated as failure and enters the normal backoff. A late callback from a timed-out request keeps the ad if it is good and is otherwise ignored. |
 | **No resume handling.** | Both controllers, `MobileAdsSdk` | Backgrounding the app mid-backoff meant waiting out the rest of it (up to 60s) after coming back — and coming back is precisely when connectivity changes. | `OnApplicationPause(false)` cancels the backoff and requests immediately. A loaded banner is re-shown, because some devices drop the ad's window on resume. `MobileAds.Initialize` gets its own 20s watchdog. |
+
+</details>
 
 ### Verified
 
@@ -1742,256 +2619,6 @@ only exercise on a device. The proof there is logcat:
 `BannerAdController.bannerScenes` on the Splash object: Home, Game, Tutorial1–7. It is hidden,
 not destroyed, everywhere else, so it is back the instant one of those loads with no new request.
 Add a scene name there to show it somewhere new. `Profile` is deliberately not in the list.
-
----
-
-## Power-up row order
-
-The four power-up buttons along the bottom read **left to right in unlock order**: magnifier
-(Lv.2), package (Lv.7), hourglass (Lv.10), shuffle (Lv.14). Before 2026-09-25 they sat in slot
-order — package, magnifier, shuffle, hourglass — so the first one a player unlocked was second
-from the left and the row made no sense as a progression.
-
-### Where the order lives
-
-One place: the sibling order of the four children of `ScrollRect-Toolbar/Viewport/Content` in
-**`Assets/Prefabs/UI/Panel-Game.prefab`**. That Content is a `HorizontalLayoutGroup`, so sibling
-order *is* left-to-right order, and all eight play scenes (Game, Tutorial1–7) are instances of that
-prefab with **no order overrides** — editing the prefab moves the row everywhere at once.
-
-The slot numbering never changed. `powerUpBtn1` is still the package and `GameSetting.GetPowerup(1)`
-still counts packages; only where they sit changed. Nothing that addresses a power-up by slot
-needed touching.
-
-### The tutorial covers are separate copies
-
-Tutorial2, 5, 6 and 7 each introduce one power-up. Their `UseItem1` cover holds its **own duplicate**
-of the toolbar — not a prefab instance — drawn above the dimming layer so the new power-up stays
-lit while the rest of the screen goes dark, plus a `DownArrow` pointing at it. Those four copies
-were reordered to match. **A change to the prefab row does not reach them**; they have to be done
-by hand.
-
-| Scene | Entered from level | Unlocks | Position in the row |
-|---|---|---|---|
-| Tutorial2 | 1 | power-up 2, magnifier (Lv.2) | 1st |
-| Tutorial7 | 6 | power-up 1, package (Lv.7) | 2nd |
-| Tutorial5 | 9 | power-up 4, hourglass (Lv.10) | 3rd |
-| Tutorial6 | 13 | power-up 3, shuffle (Lv.14) | 4th |
-
-### The arrow is placed by hand
-
-Each cover's `DownArrow` is positioned manually in the editor (`Canvas/UseItem1/DownArrow`). The
-runtime `TutorialPowerUpPointer` that used to re-centre it was removed on 2026-10-01. Caveat: the
-toolbar stretches with the screen (`childForceExpandWidth`, CanvasScaler `match = 0.5`), so a
-hand-placed arrow lines up exactly only at the aspect ratio it was authored at.
-
-### If you change an unlock level
-
-`Settings.minLevelPowerup1`..`4` are the source of truth, but the row order is *authored*, so
-changing a constant silently leaves the row — and every tutorial arrow pointing into it — wrong.
-`PlayTopBar.ValidateSlotOrder` catches that: an editor-only check that logs, on entering Play mode,
-the exact order the row should be in. To fix, reorder the prefab's Content children, then the
-duplicate row in each of the four covers, and move each cover's DownArrow by hand.
-
-> **That warning is easy to miss in this project.** `Debug.LogWarning` does not come back through
-> the MCP `read_console` tool here — `Debug.Log` does. Read it in the Unity console window, or
-> capture it with `Application.logMessageReceived`.
-
-### Verified 2026-09-25
-
-All eight scenes report `Lv2 Lv7 Lv10 Lv14` left to right, for both the real row and the four cover
-copies. In Tutorial7 at `currentLevel = 6` the arrow stayed exactly centred on the package
-(0.00 offset) while the row was forced to widths 1075, 1775 and 2275 — the neighbouring slots moved
-away proportionally, the arrow did not. The order guard was confirmed to fire once when the row is
-scrambled and stay silent when it is correct.
-
----
-
-## Power-ups — the empty-target crash
-
-Fixed 2026-09-25. Symptom:
-
-```
-IndexOutOfRangeException: Index was outside the bounds of the array.
-PowerUpAnimationEffect+<DoAnimateSuckPowerRoutine>d__15.MoveNext ()
-  (at Assets/Scripts/GameObjects/PowerUpAnimationEffect.cs:85)
-```
-
-### What happened
-
-`PowerUpSuckPackage` spent the power-up first and gathered its targets second, passing
-`GetDimsumReadyOnTop()` straight through. That returns an **empty array** when the board holds no
-triple, and a second later the routine read `positionDimsums[0]`.
-
-The button is supposed to be greyed out in that state — `PlayTopBar` gates both match-driven
-power-ups on `HasReadyMatch` — but it re-checks on a **0.15s poll**, not the instant the board
-changes. So there is a ~150ms window after the last triple clears in which the button is still
-live. A press landing there was all it took.
-
-### Why it was worse than one exception
-
-The throw happened *after* `DoAnimateSuckPower` had already switched the effect object on, and it
-skipped the line at the end of the routine that switches it off. `GameController.PowerupRunning`
-is nothing more than "is that object active", and `PlayTopBar` greys the entire row — all four
-buttons and the "+" badges — while it is true.
-
-So one mistimed press **cost a power-up and then killed every power-up button for the rest of the
-level**. Confirmed live in the crashed session that reported it: `PowerupRunning=True`,
-`HasReadyMatch=False`, effect object still active, all four buttons `interactable=False`.
-
-### Closing the window that allowed it
-
-The match gate itself was never missing — `PlayTopBar.RefreshInteractable` has always computed
-`usable = unlocked && levelRunning && !powerUpRunning && (!NeedsMatch[i] || hasMatch)`, with
-`NeedsMatch = { true, true, false, false }`: package and magnifier need a triple on the board, the
-shuffle and the timer do not. What was missing was *immediacy*. That refresh only ran on the
-0.15s poll, so the button stayed lit for up to a refresh interval after the board's last triple
-went.
-
-`RefreshInteractable` now runs **every frame**, outside the poll. The reason it did not before was
-cost, and that turned out to be misjudged: `HasReadyMatch` measures **0.76 us per call** on a
-30-slot board — about 0.005% of a frame at 60fps — so the poll was saving roughly nothing in
-exchange for the hole it left. The counters stay on the poll, because those format strings and walk
-the held/in-flight bookkeeping for a number that changes a handful of times a level.
-
-Writes are guarded by `SetInteractable`, which skips the assignment when the value has not moved:
-setting `Selectable.interactable` re-runs its colour transition either way, and this now touches
-eight buttons every frame.
-
-### The fix, in two layers
-
-**Gather before spending** (`GameController.PowerUpSuckPackage`, `PowerUpMagnifier`). Targets are
-collected first and the call returns early if there are none — the player is not charged for a
-press the UI meant to refuse. The buy popup is unaffected: that is the separate "+" badge, which
-never routed through here.
-
-**The effect cannot lock the row** (`PowerUpAnimationEffect`). Independently of the caller:
-
-- `DoAnimateSuckPower` / `DoAnimateMagnifier` refuse an empty or all-null list *before* switching
-  the object on.
-- The type is read from the first surviving target instead of element zero, and every loop skips
-  entries that have gone — a second or more passes inside these routines and the board can clear a
-  piece while they run.
-- All four routines wrap their body in `try/finally` with the deactivation in the `finally`, so an
-  exception can never again leave the row stuck. An exception thrown inside a coroutine unwinds
-  through `MoveNext`, so the `finally` does run.
-
-One bad frame should cost an animation, not the rest of the level.
-
-### Verified
-
-Against the fixed build, with no exceptions logged:
-
-| Case | Result |
-|---|---|
-| `DoAnimateSuckPower(empty)` | no throw, effect never activates, `PowerupRunning=False` |
-| `DoAnimateSuckPower(3 nulls)` | same |
-| `DoAnimateMagnifier(empty)` | same |
-| `PowerUpSuckPackage()` with no triple | package count unchanged — not charged |
-| `PowerUpMagnifier()` with no triple | not charged |
-| `PowerUpSuckPackage()` with a triple | charges 1, effect runs, and `PowerupRunning` returns to false when it ends |
-| last triple removed | magnifier goes `interactable=False` on the **next frame** |
-| triple restored | back to `interactable=True` on the next frame |
-| poll blocked 9986s, button forced to the wrong value | corrected anyway — proves the per-frame path, not just the polled one |
-
-The no-triple state was forced by nulling `_gameBaskets`, which is what makes `FindReadyMatchType`
-return -1 — the same condition as the poll gap, without having to hand-play a board empty.
-
-### Open: the unlock tutorials reveal a button that cannot be pressed
-
-Found while verifying the above, **not fixed** — it is a separate bug and nobody has asked for it
-yet.
-
-Each unlock tutorial runs at the level *before* the one that unlocks its power-up: Tutorial7 is
-played at `currentLevel = 6` and the package unlocks at `minLevelPowerup1 = 7`.
-`CloseTutorialCover` calls `PlayTopBar.ShowTutorialPowerUp`, which swaps the padlock for the live
-icon — but only the icon. `RefreshInteractable` still computes `unlocked = currentLevel >= minLevel`,
-which is `6 >= 7`, so the button stays **non-interactable** for the whole tutorial.
-
-Measured in Tutorial7 at `currentLevel = 6`: `activeRootShown=True`, `interactable=False`, with a
-triple on the board. So the tutorial reveals the new power-up, points an arrow at it and captions
-it "Clear 1 group of food", and the player cannot press it. It only becomes usable on the next
-level.
-
-The fix, when it is wanted, is to let the tutorial reveal count as unlocked for that slot — the
-same condition `ShowTutorialPowerUp` already tests (`currentLevel == minLevel - 1`) — rather than
-having the reveal and the gate disagree.
-
----
-
-## The basket unlock offer
-
-Fixed 2026-09-26. The offer was never appearing in the tutorial scenes: tapping a Closed basket
-there just opened it, free and silently.
-
-**Cause was scene wiring, not logic.** `GameController.ShowUnlockBasketPopup` falls back to
-unlocking for free when `popupUnlockBasket` is unassigned — better than swallowing the tap — and
-**all seven tutorial scenes had it `NULL`**. Only `Game` was wired. Three of those scenes actually
-deal a Closed basket, so the bypass was reachable in normal play:
-
-| Level | Scene | Baskets dealt (`LevelData.firstDisplayed`) |
-|---|---|---|
-| 6 | Tutorial7 | `DDDDDDDCDDLD` — one Closed |
-| 9 | Tutorial5 | `DDDDDDDDDLCL` — one Closed |
-| 13 | Tutorial6 | `LCLDDDDDDDDD` — one Closed |
-
-All eight scenes now reference `Assets/Prefabs/UI Popups/Unlock-Basket-Popup.prefab`. Tutorial1–4
-deal no Closed basket, so wiring them changes nothing today and stops the hole reopening if their
-level data ever gains one. The fallback now logs a warning naming the scene, so a missing reference
-announces itself instead of quietly giving baskets away.
-
-### The "watch an ad" button was already gated
-
-`AdRewardButton` on `Button-Use-Video` greys the option — `interactable = false`, alpha `0.45` —
-whenever no rewarded ad is loaded, polling `RewardedAdController.IsAvailable` every 0.25s. It was
-correctly wired in the prefab all along (`watchAdGate`); it simply never got the chance to run,
-because the popup it lives on was never shown.
-
-Two things to know when testing it:
-
-- **In the Editor the button never greys.** `RewardedAdController.IsAvailable` is hardcoded `true`
-  under `UNITY_EDITOR` so the three ad flows stay exercisable in Play mode, and `AdRewardButton`
-  also treats a missing controller as available — which is what you get entering a gameplay scene
-  directly, since the controller lives in Splash. On device neither applies and the gate reads
-  `IsReady`.
-- **The 0.25s poll is deliberate and fine here**, unlike the power-up row's. `IsReady` is a JNI hop
-  on Android, and a press landing in the stale window costs nothing: `ShowAd` finds no ad, runs
-  `onUnavailable`, and the gate re-greys itself. Nothing is spent and nothing throws.
-
-## Character requests — no repeated item in one bubble
-
-Fixed 2026-09-26. A character asking for two items showed the same dim sum twice.
-
-`StartShowCharacter` took `N` items off one list. For `getOnTopOnly` requests that list came from
-`GetDimsumReadyOnTop()`, which returns **the three pieces of a single matching type** — it is the
-match-triple finder the magnifier and package use. Shuffling three identical types and taking two
-returns that type twice, every time. Measured on the level 9 board: `[5,5]` on four runs out of
-four.
-
-The other branch was already fine — `GetAvailableDimsums()` is built on a dictionary keyed by type,
-so it holds one entry per type.
-
-**26 of the 223 authored requests are multi-item with `getOnTopOnly`**, so every one of them showed
-a duplicate.
-
-`PickRequestItems` now builds the order type by type. `getOnTopOnly` means "ask for something the
-player can hand over right now", so the on-top type still **seeds** the request and that promise
-holds for the first item; the rest of the board tops the order up with types not already asked for.
-It also covers a case the old code got wrong in the other direction: `getOnTopOnly` with no triple
-on the board used to hand the character an empty bubble, and now falls through to what is
-available.
-
-Single-item requests are unchanged by construction — one pick from the same source as before.
-
-### Verified on the level 9 board
-
-| Request | Result |
-|---|---|
-| `getOnTopOnly`, 2 items, x6 | `[5,7] [5,2] [5,7] [5,8] [5,2] [5,2]` — all unique, on-top type 5 always first |
-| `getOnTopOnly`, 3 items, x3 | `[5,2,10] [5,8,7] [5,10,2]` — all unique |
-| not `getOnTopOnly`, 3 items | unique, as before |
-| `getOnTopOnly`, 1 item | `[5]` — identical to old behaviour |
-| **old code, 2 items, x4** | `[5,5]` every time |
 
 ---
 
@@ -2032,7 +2659,13 @@ With test units in play the pipeline is no longer in question, so what happens n
 
 Capture with `adb logcat -s Unity:D Ads:V` while launching.
 
-## Ads outside Splash
+## Ads outside Splash, and the boot
+
+Starting play on any scene other than Splash used to give no ads at all. `AdServicesBootstrap`
+now spawns the ad controllers when they are missing (fixed 2026-09-26).
+
+<details>
+<summary><b>Fixed 2026-09-26</b>: why it happened</summary>
 
 Fixed 2026-09-26. Starting play on any scene other than Splash gave **no ads at all** — no banner,
 no rewarded video, and nothing in the console to explain it.
@@ -2056,6 +2689,8 @@ log a complaint. It looks exactly like "the ads broke" when in fact the ad layer
 Note this is silent by design elsewhere too: `ConsentController.WhenAdsAllowed` warns when it finds
 no controller, but that warning only fires if something asks — and with no ad controllers in the
 scene, nothing does.
+
+</details>
 
 ### The fix
 
@@ -2087,6 +2722,9 @@ banner scenes, and `androidLiveAdUnitId = ca-app-pub-8590881680208951/2518293601
 quietly use the old values. Rebuilding is a copy of the three components from Splash onto a fresh
 GameObject saved over that path.
 
+<details>
+<summary><b>Verified</b></summary>
+
 ### Verified
 
 | Case | Result |
@@ -2094,6 +2732,8 @@ GameObject saved over that path.
 | Play **Home** directly | all three instances present, `IsInitialized=True`, `BannerHeightPixels=100`, rewarded `IsReady=True`, exactly 1 of each |
 | Play **Splash** | unchanged — uses Splash's own `BannerAd`, no `AdServices` clone, 1 of each |
 | Splash → Home transition | still 1 of each, banner 100px, rewarded ready |
+
+</details>
 
 ### Boot waits for the services
 
@@ -2179,6 +2819,9 @@ boot falls back to `NativeDialog`; where that cannot be shown either it answers 
 which quits. The boot is dead in every one of those branches - the one outcome worth avoiding is
 leaving the player on a frozen loading screen.
 
+<details>
+<summary><b>Verified</b></summary>
+
 ### Verified
 
 | Case | Result |
@@ -2190,7 +2833,15 @@ leaving the player on a frozen loading screen.
 | QUIT / native fallback | exits play mode via `QuitApp` |
 | **Healthy boot** | reaches Home, no popup, no failure canvas — no false positive |
 
+</details>
+
 ### The banner also died on every scene change (Editor only)
+
+Booting from Splash, the Editor's placeholder banner died on every scene change.
+`KeepBannerAcrossScenes` (Editor only) now keeps it alive.
+
+<details>
+<summary><b>Fixed</b>: the details, and how to check a banner in the Editor</summary>
 
 Separate bug, found straight after the above and fixed the same day. Booting from Splash, the
 banner vanished the moment Home loaded — while the controller still believed it was up:
@@ -2238,6 +2889,8 @@ exactly one banner object, and red pixels read back from the framebuffer inside 
 > sitting there with `_transitioning = true` and `Transition` / `TransitionCanvas` parked in
 > `DontDestroyOnLoad`. This is not a bug in the loading code: the pre-change `LoadingScene` stalls
 > identically. It only shows up when driving the Editor without focus.
+
+</details>
 
 ### Still Splash-only
 
@@ -2299,6 +2952,8 @@ from the store on every launch, so `remove_ads` survives a reinstall.
 
 ---
 
+# Part 5 — Build & engineering
+
 ## Android build & performance
 
 Settled and version-controlled unless noted. The build is already IL2CPP / ARM64 / app bundle with
@@ -2347,177 +3002,14 @@ randomised boards (217 with a match, 383 without, zero disagreements with the ol
 still allocates its three-item result, deliberately: the animation coroutine keeps that array alive
 across frames, so it cannot be handed a shared buffer.
 
-### The no-moves check was dead
-
-Worth calling out separately, because it was not a performance problem — it was a correctness one
-hiding inside the same code.
-
-`GetDimsumsOnTop()` built a dictionary of every piece on the board, **threw it away**, and returned
-`new MDimSum[3]` — an array of three nulls, always length 3. `HasAnyMove()` opened with
-`if (GetDimsumsOnTop().Length > 0) return true;`, so it **always returned true on its first line**.
-Everything after it — the empty-basket arithmetic that is the actual "can anything still move"
-test — was unreachable.
-
-Two consequences, both silent:
-
-- `CheckIsGameNoMove()` is `if (HasAnyMove()) return;`, so **`HandleNoMoves()` could never run**:
-  no unlock-basket offer, no reshuffle, no out-of-move popup, however stuck the board was.
-- `ReshuffleUntilPlayable` re-checks `HasAnyMove()` between attempts, so it always concluded the
-  first shuffle had worked.
-
-`HasAnyMove()` now opens with `HasReadyMatch`, which is what the comment beside it always claimed
-it did, and `GetDimsumsOnTop` is gone. Verified in play mode: a full board of all-distinct types
-now reports `HasAnyMove=False`, and adding one triple flips it back to true. **This turns the
-whole out-of-moves flow on for the first time** — worth playing a stuck board once to see it fire.
-
-### ...and turning it on broke finishing a level
-
-Switching the rescue on for the first time exposed four defects that had never been able to run.
-The symptom was that **finishing a level** popped the unlock-basket offer or silently ran the
-shuffle power-up, with errors in the console. All four are fixed; they are recorded because each
-one is a trap that could be walked back into.
-
-**1. The check ran mid-drop, at a moment the board is never really in.** `OnEndDrag` removes the
-piece from its old basket and only places it in the new one on the *next line*:
-
-```csharp
-_prevDropAt.RemoveDimsum(_prevDropAtIndex, _dropAt);   // fired the no-move check
-DoDropPlaceAt(_dropAt, indexPos, true);                // the piece finally lands
-```
-
-`RemoveDimsum` called the check the instant a basket emptied, so the board was judged with the
-dragged piece on **no basket at all**. On the move that finishes a level the rest of the board is
-already cleared, so it correctly answered "no moves left" about a board one frame from winning.
-
-The fix is `GameController.RequestNoMoveCheck()` — everything in play calls that now, never
-`CheckIsGameNoMove()` directly. It defers a frame so the drop lands, then waits out any animation
-(`BoardIsBusy()`), then re-checks. Guarding alone would not have worked: at the moment the request
-is made the level is *not yet* decided — `DoAddProgress` has not run. Only the deferral gets the
-ordering right.
-
-**2. `_awardedTotal`, because `_currentTotal` lies for half a second.** The win is declared by the
-`DoAddProgress` tween landing, so for 0.5s after the winning match `gameStatus` still reads `play`.
-`_awardedTotal` is incremented synchronously, and `LevelDecided` reads it. Anything asking "is this
-level over" must use `LevelDecided`, not `gameStatus`.
-
-**3. The rescue was spending the player's power-up behind their back.** `HandleNoMoves()`
-reshuffled by calling `PowerUpRefeshItems()` — which spends a refresh power-up. So the game's own
-rescue **took the player's power-up without asking**, and once they had none it opened the *buy
-popup* instead, shuffled nothing, and burnt all five attempts against an untouched board.
-
-The mechanic is now split from the price: `ReshuffleBoard()` is the rearrangement on its own, and
-`PowerUpRefeshItems()` is `TryUsePowerup` + sound + `ReshuffleBoard()`. **Never call a
-`PowerUpXxx()` method from game logic** — those are button handlers and they charge.
-
-**4. The reshuffle walked three different basket lists.** It gathered leftovers from all of
-`baskets`, reset `_gameBaskets`, then redistributed across all of `baskets` again. `SetUpBaskets`
-deactivates the spares a smaller level does not need **but never clears their open flag** — verified
-live: `PlaceDrop (10)` and `(11)` sit there `active=False, open=Displayed`. The redistribute loop
-therefore called `BackToBottom` on an inactive object and `StartCoroutine` threw. Gathering from
-baskets that are never rebuilt also duplicated their pieces into the ones that are.
-
-All three steps now walk `GetBasketsToRebuild()` — `_gameBaskets` filtered to `Displayed` **and**
-`activeInHierarchy`. A basket's open flag is not proof it is in play; check `activeInHierarchy` too.
-
-#### A throw inside a coroutine is worse than it looks
-
-Two of these produced `ArgumentOutOfRangeException` — `CreateDimsum` indexing `arrayDimsums[0]` on
-an empty deal, and `CreateDimsumFromTray` indexing `trayList[^1]` after `DrawToTop` emptied it
-(the rebuild only refills it 2s later, so a basket completing a match inside that window has rows
-waiting and no plate to deal them from).
-
-The throw is the real damage, not the error line. It unwinds the coroutine **before the flag at
-the bottom is cleared**, so `_rebuildRoutine` / `IsClearing` stay set forever — and
-`ReshuffleUntilPlayable` and `CheckNoMoveWhenSettled` both *wait on those flags in a loop*. One
-exception permanently wedged the rescue for the rest of the level. Both routines now clear their
-flag in a `finally`, and both indexers are guarded.
-
-**Any coroutine that raises a "busy" flag must lower it in a `finally`.**
-
-### A stuck board is sold a rescue, never given one
-
-There is **no free reshuffle**. When the board runs out of moves mid-level, `HandleNoMoves()` puts
-two things up for sale, and offers them in this order:
-
-1. **A closed basket**, if any is left — `ShowUnlockBasketPopup`, paid with coins or a rewarded ad.
-   Space is the real problem, so opening a basket is the fix that fits.
-2. **A reshuffle** — `ShowOutOfMove()` opens `Out-Of-Move-Popup`, and paying there is what
-   rearranges the board. Reached either because no basket is left to sell, or because the player
-   turned the basket down: the decline handler passed to `ShowUnlockBasketPopup` **is**
-   `ShowOutOfMove`.
-
-Turning down the basket is therefore not giving up — it is turning down one of two offers. Only the
-out-of-move popup's own Leave button ends the level, which keeps every way of losing a stuck board
-on a single route (and is why `_loseReason` is always set by the time the confirmation opens).
-
-`HandleNoMoves()` never reshuffles by itself. It only opens a popup.
-
-Note that the basket for sale is `DisplayedBasket.Closed`. `DisplayedBasket.Locked` is the other
-kind, which opens by matching the dim sum printed on it and is never sold, so
-`HasClosedBasketLeft()` deliberately ignores it.
-
-#### What counts as a move
-
-`HasAnyMove()` answers one question: **can the player still clear a basket that has plates under
-it?** A basket only gives up the plate it is standing on — and deals the next one — once its last
-dim sum has been dragged off it, so that is the move the game is made of. Three in a row is one way
-to get there, not the definition.
-
-Two rules do all the work:
-
-- **Only `Displayed` baskets are space.** A `Closed` basket has to be bought open, a `Locked` one
-  opens by matching its printed dim sum, and `CheckDropPosition` refuses a drop on either. Neither
-  is ever dealt any dim sums, so both used to read as **three free slots apiece** — two closed
-  baskets were enough to convince the game the board always had a move, and the stuck-board offer
-  never appeared at all. `IsPlayableBasket` also checks `activeInHierarchy`, because `SetUpBaskets`
-  deactivates the spares a smaller level does not need without touching their open flag.
-- **Space adds up across baskets.** Emptying a basket holding two pieces needs two free slots
-  *somewhere*, not one basket with exactly two holes — which is what the old check demanded, and
-  why it called perfectly playable boards dead. The basket's own holes are excluded: they are no
-  help in emptying it.
-
-The match route is kept, but it is space-aware. `HasReadyMatch` answers "three of these exist
-somewhere", which is the right question for lighting the magnifier button and the wrong one here:
-on a board with no hole left in it those three can never be gathered. `CanGatherThree` adds the
-missing half. Gathering onto the basket that already holds the most of a type is always the
-cheapest route — it needs room for the ones it is missing, and evicting its other pieces frees
-exactly that much room, so the only thing that can block the match is having nowhere to evict to.
-Write that out and the host's own holes cancel, leaving `free + held >= 3`.
-
-#### What a revive grants depends on how the level was failing
-
-Both revive popups (`Out-Of-Move-Popup`, `Out-Of-Time-Popup Variant`) share one script,
-`OutOfMovePopup.cs`. It does not decide what the player gets — it calls
-`GameController.GrantRevive()`, which reads `_loseReason`:
-
-| Failure | Granted |
-|---|---|
-| `OutOfTime` | `ReviveWithTime()` — +45s on the clock |
-| `OutOfMoves` | `ReviveWithReshuffle()` — the board is rearranged until it has a move |
-
-That split is the whole point: **adding seconds to a board with no legal move sells the player
-nothing**, which is exactly what the shared popup used to do. Keep new revive routes going through
-`GrantRevive()` rather than calling `ReviveWithTime()` directly.
-
-The out-of-move popup needed no art change — it already reads "GAME OVER / No more move available /
-REVIVE", and the coin cost is `GameSetting.ReviveCost` (600), written into the label on open.
-
-#### Two edges worth keeping
-
-- **A bad opening deal is not a sale.** `CreateLevel` calls `CheckInitialDealPlayable()`, not the
-  in-play check. The player has not touched anything yet, so a dead deal is the game correcting
-  itself: it reshuffles quietly and, if even that fails, leaves the board rather than opening
-  "GAME OVER" over a level nobody has played.
-- **Paying once is paying once.** `ReshuffleUntilPlayable(loseIfImpossible)` takes a flag for this.
-  After a paid revive it retries up to `maxReshuffleAttempts`, and if the pieces genuinely cannot
-  form a move it goes to the lose confirmation — deliberately **not** back to `ShowOutOfMove()`,
-  which would charge a second time for the same rescue.
-
 ### The audio mixer is the game's own asset now, not Feel's
 
 Muting runs entirely through an `AudioMixer`. `GameSetting.soundMute` / `musicMute` are saved and
 reloaded, but **nothing else in the game reads them** — no `AudioSource.mute`, no volume field — so
 the mixer is not one way of silencing the game, it is the only one.
+
+<details>
+<summary><b>Fixed</b>: how the mixer went missing, and how it was restored</summary>
 
 The mixer the game had always used was **Feel's** `MMSoundManagerAudioMixer.mixer`, and the
 "clean up Feel" commit (`80fc7fee`) deleted it along with the rest of the package. Nothing failed at
@@ -2538,6 +3030,8 @@ Music, Sfx and UI groups, the snapshot, the effects) and every exposed-parameter
 Only the *asset* GUID differs, which made repointing the 12 referencing files a plain GUID
 substitution with no fileID remapping: 8 scenes carry an AudioSource on the Music group, `Sound.prefab`
 carries one on Sfx, and the three `mixer` fields point at the asset itself.
+
+</details>
 
 **A third-party package folder is not a home for something the game depends on.** If an asset from
 one is load-bearing, copy it into the project's own folders and reference the copy.
@@ -2561,6 +3055,19 @@ is not a real null, and only Unity's overloaded comparison recognises it — whi
 case that has to be caught here.
 
 ### External Dependency Manager — installed once, via UPM
+
+**EDM4U lives in exactly one place: the UPM package** `com.google.external-dependency-manager`,
+pinned in `Packages/manifest.json` (1.2.189, matching Firebase). There must be no
+`Assets/ExternalDependencyManager/` folder.
+
+- **When you upgrade Firebase (or AdMob, or Play Games), untick `ExternalDependencyManager` in the
+  import dialog.** If it sneaks in anyway, delete `Assets/ExternalDependencyManager/`, bump the UPM
+  pin to the version it carried, and force-reimport `Packages/com.google.external-dependency-manager`.
+- **If you ever delete a duplicate plugin folder, force-reimport the survivor.** Both copies share
+  the same GUIDs; see the details below.
+
+<details>
+<summary><b>Fixed</b>: the duplicate install (1.2.185 / 1.2.188), and how it was removed</summary>
 
 Unity used to warn on every reload that `Google.IOSResolver.dll` "will not be loaded". Harmless in
 itself — it is the CocoaPods half of EDM4U, and **iOS Build Support is not installed** (the editor
@@ -2596,239 +3103,39 @@ EDM4U assemblies present exactly once, and **Android Resolver ▸ Force Resolve*
 `ProjectSettings/AndroidResolverDependencies.xml` and `Assets/Plugins/Android/` byte-identical —
 same 9 packages, `play-services-ads`, `play-services-games-v2`, `play:review` and the rest.
 
+</details>
+
+<details>
+<summary><b>Fixed 2026-10-07</b>: Firebase re-added the duplicate</summary>
+
+The Firebase `.unitypackage` brings its own **EDM4U 1.2.189** and dropped it into
+`Assets/ExternalDependencyManager/`. That is exactly the duplicate install removed earlier (see
+*External Dependency Manager — installed once, via UPM*). Fixed the same way: the UPM pin in
+`Packages/manifest.json` is bumped **1.2.188 → 1.2.189** to match Firebase, and the `Assets/` copy
+is removed. Unity showed a one-time "untrusted package" dialog for the new OpenUPM version, which
+blocked compilation until it was accepted. Verified afterwards: EDM4U loads once, from
+`Library/PackageCache`, `GoogleMobileAds.Editor` loads, `PlayServicesResolver` resolves, 0 console
+errors.
+
+- [x] ~~Firebase also imported `Assets/Plugins/iOS/Firebase/`, `Assets/Plugins/tvOS/` and
+      `Assets/Editor Default Resources/`. Commit them, so a future Firebase upgrade diffs cleanly.~~
+      **Committed**, checked 2026-12-05. They are harmless on Android (iOS Build Support is not
+      installed).
+
+</details>
+
 ### Still on the table
 
-- **R8 / minification is off.** Worth turning on for a smaller DEX, but it needs a real device
-  smoke test — Play Games, AdMob, IAP and Play Review all rely on reflection, and a missing
-  keep-rule shows up as a crash in the release build only.
-- **Managed stripping is `Minimal`.** `Low` is Unity's default and would strip more, but Zenject
-  resolves by reflection, so anything above `Minimal` wants a `link.xml` and a device test.
+Moved to Part 1 ▸ *Tech debt & known gaps*.
+
+<details>
+<summary><b>Done (1)</b>: <code>Assets/Feel/</code> deleted</summary>
+
 - ~~`Assets/Feel/`~~ **deleted** — 4,913 files, 365MB of demo content (a 34MB and a 30MB `.wav`
   among them). Nothing in `Assets/Scripts`, any build scene, any prefab or any asmdef referenced
   it, and every GUID in it was checked against the rest of the project before it went. It never
   shipped in the bundle — unreferenced assets outside `Resources/` are not built — so this buys
   import time and repo size rather than APK size. `NiceVibrations` (haptics) went with it; nothing
   called it. Recover with `git checkout HEAD -- Assets/Feel` while the deletion is uncommitted.
-- **The HUD timer colours are wrong on purpose-looking numbers.** `new Color(219f, 219f, 219f, 1f)`
-  and `new Color(0f, 219f, 59f, 1f)` are 0-255 values in a constructor that wants 0-1, so they
-  saturate: the paused clock draws white and the running one cyan, not grey and green. Left exactly
-  as authored — dividing by 255 changes how the game looks, which is an art call.
 
-## Dish pool and the mission tab
-
-`GameSetting.dimsumSprite` holds **every sprite in `Assets/Sprites/Jajanan` exactly once — 79
-dishes** (2026-10-04). Every colour and every plate/single version is a separate dish in play:
-Bolu Kukus pink and Bolu Kukus hijau must be sorted apart, and so must `RISOL 1` and
-`RISOL 3 - plate`.
-
-How a level picks its dishes (`GameController.BuildLevelSprites`):
-
-- **Levels 1–25** use only the **first `TotalVariation` entries**, shuffled. The first 16 entries are
-  therefore load-bearing: they are the dishes those levels were tuned with. Do not reorder or
-  replace entries 0–15.
-- **Level 26 on** (`GameSetting.randomDishPoolFromLevel`, a level number as the player sees it)
-  draws `TotalVariation` dishes **at random from the whole list**. Order past entry 15 no longer
-  matters, and a new dish is reachable the moment it is appended.
-
-The list used to repeat four dishes (Putri Mandi, Onde Onde, Maksuba, Bolu Kukus coklat). The
-first repeat sat at index 27, inside level 49–50's range, so those levels could deal two different
-types wearing the same picture. The repeats are gone.
-
-**`SpriteCompleteBasket` reads `currentDimsumSprites`, not `dimsumSprite`.** A piece's type is an
-index into the level's shuffled picks, so the master list was the wrong array; the
-basket-complete flourish drew a different dish from the one just matched. Anything new that
-turns a `dimsumType` into a picture must use `currentDimsumSprites` too.
-
-**The mission tab** (`MissionsListController` on `Home.unity ▸ Page 3`) lists **58 missions — one
-per dish name**, not per sprite. Colour and plate variants count toward the same mission, and the
-row's icon cycles through them every 1.2s (`MissionItemView.variantCycleSeconds`). Talam and Talam
-Kotak are separate missions — different dishes, not colours of one.
-
-### Mission progress
-
-- **Counting.** Every match adds **3** to that dish's count (`GameController.RecordMissionMatch`,
-  called from `CheckClearDimsum`, so the suck-package power-up's match counts too). Counts are
-  kept **per sprite name** in `GameSetting.missionProgress`. A mission's bar is the **sum over its
-  icon and every variant icon**, which is how pink, coklat and plate Bolu Kukus all fill one
-  mission. The grouping lives only in the mission list in `Home.unity`. Regroup there, and the
-  save needs no change.
-- **Only a won level counts.** A level's matches wait in `_pendingMissionProgress` and are
-  banked by `CommitMissionProgress` **at the moment of the win**. That runs in the same place the
-  `levelCompleted` analytics event fires, and it saves right away, so killing the app on the win
-  screen loses nothing. A level that is lost, quit or restarted drops its matches. Tutorial
-  levels count.
-- **Saving.** Progress goes into PlayerPrefs as JSON (`missionProgress`) and into the Cloud Save
-  snapshot (`SaveSnapshot.missionProgress`). A cloud download takes it **wholesale**, like gold —
-  a claim moves both together, so merging the higher count per dish would hand back progress
-  already paid for. Snapshots from before missions existed carry null, and leave local progress
-  alone.
-- **Claiming.** At `targetCount` (120 on every mission) the reward button lights up. Claim adds
-  `rewardCoins` (200) to gold, empties that mission's bar back to 0, and saves once, so the
-  payout and the reset cannot be split by a crash. The mission can then be farmed again. Counts
-  can run past 120 before a claim, and the overflow is discarded with the reset.
-- **The field is serialized into `Setting.asset`**, like `totalGold`, so it survives the Editor's
-  domain reload when Play starts from a scene other than Splash. Testing in the Editor therefore
-  leaves counts in the asset — clear `missionProgress` on `Setting.asset` before committing, the
-  same housekeeping as gold.
-
-### The tab badge
-
-A red bubble on the Missions tab counts the missions that are full and waiting to be claimed
-(`UI/MissionTabBadge.cs`, on `HorizontalPagination - ScrollRect` in `Home.unity`). It is the kit's
-own `Alert-Bubble`, already present on every tab button. Three things about it are not obvious:
-
-- **It cannot be set up on the tab button in the scene.** `PagedRect.UpdatePagination` returns
-  every tab button to a pool and hands them out again on each page change. The object that is
-  "page 3" now was "page 1" a moment ago, so a badge edited onto `Button - Page 3` would wander to
-  the wrong tab. The badge finds the Missions button each frame by the name PagedRect gives it
-  (`"Button - Page 3 "`, page number in `missionsPageNumber`) and switches off the bubble on every
-  other button.
-- **The kit ships the bubble at 1% scale** and ignores it in the button's row layout. The badge pins
-  it to the corner (`cornerOffset`), takes it out of the layout so it does not push the icon aside,
-  and pops it in to `bubbleScale` (1.3).
-- **It hides while the Missions tab is open.** The current-page button comes from a different
-  template, with no bubble. That is fine, because the player is already looking at the list.
-
-It recounts when Home loads and after every claim (`MissionsListController.ProgressChanged`).
-Progress only grows on a won level, and that always returns through a fresh Home, so nothing else
-needs to raise the event.
-
-Verified in Play mode on 2026-10-04:
-- With two full missions and one at 60/120, the badge read **2**, on the book tab's top-right
-  corner. It vanished on the Missions page. After a claim and a move to the Shop page, it came
-  back on the reshuffled button reading **1**.
-- Two Kue Cubit matches and one Kue Lumpur match counted nothing before the win, and 6 and 3
-  after it, saved to PlayerPrefs.
-- The numbers survived a reload and showed on the tab (6/120, 3/120).
-- A mission below 120 refused its claim. At 120/120 the claim paid 5,000 → 5,200 and reset the
-  bar to 0 (saved). A second tap paid nothing.
-- Pink and coklat-plate Bolu Kukus summed into the one Bolu Kukus mission.
-
-## Levels 51–100 and the level builder
-
-`GameSetting.maximumLevel` is **100**, and `allLevelData` holds `Level_001`–`Level_100`. Winning
-level 100 replays level 100 — see "Not implemented yet" below.
-
-### The builder
-
-Open `Assets/Scenes/LevelCreator.unity`, select the `LevelCreator` object, and drag a `LevelData`
-asset into **Level Data**. Then:
-
-- **Load From Level** copies that level's current settings into the recipe — the easy way to make
-  a level "like level 40, but harder".
-- **Create Level** rewrites the **whole** asset from the recipe: rows, which baskets start Open /
-  Locked / Closed, how many rows each basket holds, the customers, and the **frozen / hidden
-  counts**. It is undoable (Ctrl+Z) and saves the asset.
-- **Seed** `0` builds a new layout every press. Any other number always builds the same level, so
-  a level you like can be rebuilt exactly.
-
-Frozen and hidden are **counts**, not positions, because the game picks which pieces carry them
-every time the level loads (`GameController.ApplyBoardModifiers`). The builder has nothing to place.
-
-The rules come from the hand-made levels 21–50, and `Commons/LevelGenerator.cs` enforces them:
-
-- every dish appears in whole triples, and every dish at least once;
-- no row is ever three of one dish, which would clear itself on landing;
-- the free space on the board is the **single** and **double** rows — the recipe's
-  `singleRows` / `doubleRows`. Six and six (18 empty slots) is what levels 35–50 use. More makes a
-  level easier;
-- rows are split evenly over the baskets that start Open. Locked and Closed baskets start empty;
-- customers arrive at even fractions of the pieces cleared. Orders run 2, 1, 2 items, and every
-  fourth one asks for something already on top.
-
-The builder used to write only the rows. Baskets, rows per basket, customers and frozen / hidden had
-to be typed into the asset by hand. It also had two off-by-one bugs: the empty slot could never be
-the third, and the last piece in the pool was never picked.
-
-`Assets/Editor/LevelConfigEditor.cs` (*Game Config ▸ LevelConfigEditor*) is an **older,
-separate builder**. It writes only rows, to a fixed `NewLevelData.asset`, and knows nothing about
-baskets, customers or frozen / hidden. Use the scene builder; delete the old window when convenient.
-
-### The 51–100 curve
-
-Built on 2026-10-04 by the generator, with seed `1000 + level number`, so any one can be rebuilt
-identically. The timer is a fixed 5 minutes on every level, so the piece count is deliberately
-**capped**, and difficulty comes from pressure instead:
-
-| | Level 50 | Level 51 | Level 100 (regular, i.e. 99) |
-|---|---|---|---|
-| Pieces | 183 | 186 | 213 (+3 every 5 levels) |
-| Dish types | 28 | 28 | 45 |
-| Frozen / hidden | 12 / 20 | 12 / 20 | 18 / 30 |
-| Locked / Closed baskets | 2 / 1 | 2 / 1 | 3 / 2 (3 locked from 71, 2 closed from 90) |
-| Customers | 8 | 8 | 9 |
-
-**Every 5th level (55, 60 … 100) is a breather:** 30 fewer pieces, 3 fewer types, half the frozen
-and hidden, one Locked and one Closed basket, and 9 single rows instead of 6. Without it, 50 levels
-of uninterrupted ramp would be a wall.
-
-**Not yet play-tested beyond a smoke test.** Level 99 was loaded in play mode on 2026-10-04: it
-dealt cleanly with no errors, and drew its 45 dishes from the whole pool. Whether 91–99 are *fair*
-is unknown. They have only 7 open baskets for 76 rows, so the closed basket is likely to be needed.
-Play a few and adjust `lockedBaskets` / `closedBaskets` / `singleRows` with the builder if they
-feel unwinnable.
-
-## Not implemented yet — audit 2026-10-04
-
-A pass over the code, the build scenes and the Home screen for things that look finished but are
-not, or that are missing outright. In rough order of how much a player would notice:
-
-- ~~**Mission progress is not counted.**~~ **Done 2026-10-04** — see "Mission progress" under
-  "Dish pool and the mission tab". Still open there: no analytics event for a claim.
-- **Nothing happens after level 100.** `WinPopup` clamps `currentLevel` to `maximumLevel - 1`, so a
-  player who beats 100 replays it forever with no message. Add a "more levels coming" screen, or
-  loop them back through randomised late levels.
-- **Frozen and hidden pieces are never explained.** Both arrive at level 15 with no tutorial. The
-  last tutorial is `Tutorial6` at level 14 (`Settings.GetNextLevelScene`). An ice cube that refuses
-  the finger is likely to read as a bug. Wanted: a one-time popup or a `Tutorial8` at level 15.
-- **Android back button does nothing.** Nothing reads `KeyCode.Escape`. Players expect back to
-  close the open popup, and on Home to ask before quitting.
-- **Home features from the UI kit that are switched off and have no logic behind them:** spin
-  wheel (`Button-Wheel`), daily reward (`Button-Daily`), 30-day reward (`Button-30-reward`), chests
-  (`Chests`, `Button-Chest-Locked`), messages, character, and the Hot Deal / Starter Pack
-  shortcuts. They are inactive in `Home.unity ▸ Page 2 ▸ Content-Home ▸ Sidebar / Sidebar Left /
-  Content-Center`. A daily reward is the usual retention hook for this genre, and the cheapest of
-  these to build.
-- **No reminder notifications.** Nothing tells a player their lives are full again or the free
-  unlimited window is ready. Would need the Mobile Notifications package.
-- **No Play Games leaderboard or achievements.** Sign-in is wired, but nothing is posted. Highest
-  level reached is the obvious leaderboard.
-- **No localisation.** There is no localisation system. The UI strings checked (SHOP, HOME,
-  Lives Shop, AD PRIVACY) are English, and dish names are Indonesian. Worth deciding whether the
-  first market wants an Indonesian UI.
-- **A Locked basket never asks for the level's last dish.** `MDropArea.SetOpen` picks the unlock
-  dish with `Random.Range(0, TotalVariation - 1)`. The int overload excludes the upper bound, so
-  the last type is never chosen. One character (`- 1` removed) fixes it, but on-screen level 4
-  (`currentLevel == 3`, `Tutorial3`) has a scripted locked basket next to that line — replay it
-  after.
-- **The in-game Settings popup lacks Restore / Ad Privacy / legal links** — already under Known
-  gaps, repeated here so this list is complete.
-- **Boosters, receipt validation, server-side balances** — see Known gaps.
-
-## Known gaps
-
-- **Receipt validation is not enforced.** Purchases are granted on trust; there is a `TODO` at
-  the grant site in `IAPController.cs`. Fine for launch, worth closing before the game earns
-  enough to be worth attacking.
-- **Cloud Save trusts the client.** The snapshot is whatever the device uploads, so a modified
-  build can grant itself gold. Same trade-off as the unvalidated receipts above, and the same
-  fix if it ever matters: move balances into Economy, which is server-authoritative.
-- **Cloud saves are only as good as the account.** Until the Web App Client ID is set (§0),
-  players are anonymous, and an anonymous id does not survive an uninstall — so Cloud Save
-  restores nothing on a reinstall. The service itself is confirmed working; the identity is not.
-- **Boosters are unimplemented and unsold.** `GameSetting` still saves `totalBooster1..3` so old
-  save data survives, but nothing grants or spends them.
-- **Every life clock trusts the device clock.** Winding forward regenerates lives and ends an
-  unlimited window early; winding back extends the window, and rolling the date claims another
-  free 15 minutes. Same trust model as the save data generally — the fix, if it ever matters, is
-  a server timestamp.
-- **No timed / limited offers.** The reference shop's "Limited Pack" has a countdown; the
-  SPECIAL PACK section here is a plain one-time `starter_pack` with no timer.
-- **A rating can never be confirmed.** Play's In-App Review card is quota-limited and reports
-  success whether or not it appeared, so the game cannot know a review was left — never reward it.
-  See "Rate Us" below.
-- **The in-game Settings popup** (`Settings-Popup Food Sort.prefab`, shown during a level) has no
-  Restore / Ad Privacy / legal links — only the Home one does.
-- **`Splash` has a hidden `Button-Login`** opening a demo email/password popup. It was already
-  inactive and does nothing; sign-in is automatic. Delete it, or repoint it at
-  `GameServicesController.LinkWithPlayGamesAsync()` to let anonymous players upgrade.
+</details>
