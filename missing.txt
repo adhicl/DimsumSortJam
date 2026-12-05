@@ -47,7 +47,7 @@ missing:
 - remove in game gem buy *
 - the gem on in game is wrong *
 - change title image
-- setup analytic for decoration
+- setup analytic for decoration *
 
 * = is fixed
 
