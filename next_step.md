@@ -48,6 +48,9 @@ any of it functions on a real device.
       because the client never started data collection; that is fixed for version code 6, which
       also sends nine custom events. The standard events will flow on the fix alone, but the
       custom ones stay invisible until their schemas exist in Event Manager.
+- [ ] **Register five more Analytics event schemas — decoration events** (§3a, table rows 10–14).
+      Added to the client but not yet in Event Manager, so they currently reach the dashboard as
+      nothing until these are created.
 - [ ] **Firebase: link AdMob / Play / Google Ads and mark key events** (§9b–9e). `google-services.json`
       is in (2026-10-07) and Firebase starts; without the links, ad/IAP revenue and conversions
       still do not reach Google Ads.
@@ -255,10 +258,10 @@ wording drifts between dashboard revisions — go by the names below, not by pix
 Analytics ▸ **enable** for the project, if it is not already. Nothing needs pasting; the project is
 already linked by `cloudProjectId 968e9456-…`, which is why Authentication and Cloud Save work.
 
-### Step 2 — create the nine custom events
+### Step 2 — create the custom events
 
-**Analytics ▸ Event Manager ▸ Custom Events ▸ create a new event.** Do this nine times, once per
-row. For each one, enter the event name, then add every parameter listed with its type.
+**Analytics ▸ Event Manager ▸ Custom Events ▸ create a new event.** Do this once per row below.
+For each one, enter the event name, then add every parameter listed with its type.
 
 > **Names and parameter keys are case-sensitive and must match character for character.** They
 > come from `Assets/Scripts/Commons/GameAnalytics.cs`, which is the only file in the game that
@@ -284,10 +287,41 @@ row. For each one, enter the event name, then add every parameter listed with it
 | 7 | `rewardedAdCompleted` | `placement` | String |
 | 8 | `rewardedAdUnavailable` | `placement` | String |
 | 9 | `iapPurchased` | `productID` | String |
+| 10 | `decoration_area_viewed` | `area_id` | String |
+| | | `player_level` | Integer |
+| | | `area_progress` | Integer |
+| 11 | `decoration_upgrade_available` | `area_id` | String |
+| | | `decoration_id` | String |
+| | | `upgrade_level` | Integer |
+| | | `player_level` | Integer |
+| | | `cost_type` | String |
+| | | `cost_amount` | Integer |
+| | | `area_progress` | Integer |
+| 12 | `decoration_upgrade_claimed` | `area_id` | String |
+| | | `decoration_id` | String |
+| | | `upgrade_level` | Integer |
+| | | `player_level` | Integer |
+| | | `cost_type` | String |
+| | | `cost_amount` | Integer |
+| | | `area_progress` | Integer |
+| 13 | `decoration_area_completed` | `area_id` | String |
+| | | `player_level` | Integer |
+| | | `area_progress` | Integer |
+| 14 | `decoration_upgrade_failed` | `area_id` | String |
+| | | `decoration_id` | String |
+| | | `upgrade_level` | Integer |
+| | | `player_level` | Integer |
+| | | `cost_type` | String |
+| | | `cost_amount` | Integer |
+| | | `area_progress` | Integer |
 
 > **`productID` ends in a capital `ID`** — it is the one key that does not follow the `levelIndex`
-> lower-camel shape, so it is the easiest of the nine to mistype as `productId`. The client sends
+> lower-camel shape, so it is the easiest to mistype as `productId`. The client sends
 > `productID`; the schema must say `productID`.
+>
+> **Rows 10–14 use `snake_case`**, unlike the first nine events' `lowerCamel` keys. That is
+> deliberate — it is the shape the client actually sends for these five (`Commons/GameAnalytics.cs`),
+> matching the brief that asked for them. Do not "fix" the casing to match the older events.
 
 If the type dropdown uses different words than the table (`INT` / `STRING` / `BOOL` rather than
 Integer / String / Boolean), pick the equivalent — the SDK sends C# `int`, `string` and `bool`.
@@ -300,6 +334,13 @@ arrive:
 | `failReason`, `reviveReason`, `offerReason` | `outOfTime`, `outOfMoves` |
 | `placement` | `continueGame`, `reviveOutOfMove`, `unlockBasket`, `buyPowerUp`, `doubleReward` |
 | `productID` | the 15 IDs in §1 |
+| `area_id` | `area_01`, `area_02`, … — one per entry in the `DecorCatalog` asset's `areas` list, 1-based |
+| `decoration_id` | each `DecorCatalog.DecorItem.id` in the catalog (the same id used as the save key — see `DecorCatalog.cs`) |
+| `cost_type` | `stars` (the only currency decor upgrades use today) |
+
+`upgrade_level` is the item's 1-based position within its area (its "stage"), not a save value.
+`area_progress` is `% of that area's items owned`, 0–100, computed at the moment of the event —
+for `decoration_area_completed` it is always 100.
 
 `levelIndex` is **0-based** — it is `GameSetting.currentLevel` as stored, so level 1 on screen
 arrives as `levelIndex 0`. Add 1 in the dashboard if you chart it for anyone non-technical.

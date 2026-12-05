@@ -244,6 +244,15 @@ public class SaveEditorWindow : EditorWindow
         foreach (var key in GameSetting.EditorSaveKeys) PlayerPrefs.DeleteKey(key);
         // Analytics milestones are per player too (FirebaseTracker: fb_milestone_<level>).
         for (int i = 0; i <= _setting.maximumLevel + 1; i++) PlayerPrefs.DeleteKey("fb_milestone_" + i);
+        // Same for the decor "upgrade available" one-time flags (GameAnalytics.AvailableFlagPrefix)
+        // - without this a fresh profile would still skip decoration_upgrade_available for any
+        // item a previous test run already saw.
+        if (_catalog != null)
+        {
+            foreach (var area in _catalog.areas)
+                foreach (var item in area.items)
+                    PlayerPrefs.DeleteKey("analyticsDecorAvailableSeen_" + item.id);
+        }
         ForgetCloudSignIn();
         PlayerPrefs.Save();
 

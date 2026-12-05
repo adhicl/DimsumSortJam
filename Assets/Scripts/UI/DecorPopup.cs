@@ -105,6 +105,7 @@ namespace UI
             _openCount++;
             if (rowTemplate != null) rowTemplate.gameObject.SetActive(false);
             Refresh(false);
+            NotifyAreaViewed();
             SyncRows(out var added);
 
             var reveal = new List<Transform>();
@@ -202,7 +203,8 @@ namespace UI
 
             foreach (var item in due)
             {
-                if (!_rows.TryGetValue(item.id, out var row) || row == null)
+                bool isNewRow = !_rows.TryGetValue(item.id, out var row) || row == null;
+                if (isNewRow)
                 {
                     row = Instantiate(rowTemplate, rowParent);
                     row.gameObject.SetActive(true);
@@ -215,6 +217,10 @@ namespace UI
                 bool canAfford = DecorCatalog.CanAfford(item, gameSetting);
                 var captured = item;
                 row.Bind(item, false, canAfford, () => OnBuyClicked(captured));
+
+                // Only on the row's first-ever appearance - NotifyUpgradeAvailable dedupes per
+                // item id itself, but checking here too avoids a pointless call every refresh.
+                if (isNewRow) NotifyUpgradeAvailable(area, item);
             }
             if (completedLabel != null) completedLabel.transform.SetAsLastSibling();
             if (lockedLabel != null) lockedLabel.transform.SetAsLastSibling();
@@ -238,7 +244,41 @@ namespace UI
                 row.BuyButton.DOShakeAnchorPos(0.35f, new Vector2(14f, 0f), 18, 0f).SetUpdate(true)
                     .SetLink(row.gameObject);
             }
+            NotifyUpgradeFailed(item);
             ShowNotEnoughStars(item);
+        }
+
+        // ---------------------------------------------------------------- analytics
+
+        private void NotifyAreaViewed()
+        {
+            DecorCatalog.DecorArea area = Area;
+            if (catalog == null || area == null) return;
+            int areaIndex = catalog.CurrentAreaIndex(gameSetting);
+            GameAnalytics.DecorationAreaViewed(DecorCatalog.AreaId(areaIndex), DecorCatalog.AreaProgressPercent(area, gameSetting));
+        }
+
+        private void NotifyUpgradeAvailable(DecorCatalog.DecorArea area, DecorCatalog.DecorItem item)
+        {
+            if (catalog == null) return;
+            int areaIndex = catalog.AreaIndexOf(item);
+            if (areaIndex < 0) return;
+            int progress = DecorCatalog.AreaProgressPercent(area, gameSetting);
+            GameAnalytics.DecorationUpgradeAvailable(DecorCatalog.AreaId(areaIndex), item.id,
+                DecorCatalog.UpgradeLevelOf(area, item), item.cost, progress);
+        }
+
+        // Only reached when the buy failed for lack of stars: a buy button only shows for an
+        // unowned, currently offered item, so TryBuy's other failure cases never surface here.
+        private void NotifyUpgradeFailed(DecorCatalog.DecorItem item)
+        {
+            if (catalog == null) return;
+            int areaIndex = catalog.AreaIndexOf(item);
+            if (areaIndex < 0) return;
+            DecorCatalog.DecorArea area = catalog.areas[areaIndex];
+            int progress = DecorCatalog.AreaProgressPercent(area, gameSetting);
+            GameAnalytics.DecorationUpgradeFailed(DecorCatalog.AreaId(areaIndex), item.id,
+                DecorCatalog.UpgradeLevelOf(area, item), item.cost, progress);
         }
 
         private void ShowNotEnoughStars(DecorCatalog.DecorItem item)

@@ -169,6 +169,105 @@ namespace Commons
             });
         }
 
+        /// <summary>Cost currency spent on decoration-area upgrades. Only one exists today, but the key stays generic.</summary>
+        public const string CostTypeStars = "stars";
+
+        /// <summary>The player opened a decoration area's shop (<c>DecorPopup</c>).</summary>
+        public static void DecorationAreaViewed(string areaId, int areaProgress)
+        {
+            Record("decoration_area_viewed", e =>
+            {
+                e["area_id"] = areaId ?? "unknown";
+                e["player_level"] = CurrentLevelNumber();
+                e["area_progress"] = areaProgress;
+            });
+        }
+
+        /// <summary>
+        /// A decoration upgrade was surfaced to the player as something to buy. Fires once per
+        /// <paramref name="decorationId"/> for the life of the install - see <see cref="MarkAvailableOnce"/>
+        /// - so reopening the shop or reloading a save never repeats it.
+        /// </summary>
+        public static void DecorationUpgradeAvailable(string areaId, string decorationId, int upgradeLevel, int costAmount, int areaProgress)
+        {
+            // Checked before marking the flag: if analytics is not ready yet (consent still
+            // pending, UGS still initializing), the sighting is not consumed, so the next time
+            // this item is due it fires again instead of being lost for the life of the install.
+            if (!IsReady) return;
+            if (!MarkAvailableOnce(decorationId)) return;
+
+            Record("decoration_upgrade_available", e =>
+            {
+                e["area_id"] = areaId ?? "unknown";
+                e["decoration_id"] = decorationId ?? "unknown";
+                e["upgrade_level"] = upgradeLevel;
+                e["player_level"] = CurrentLevelNumber();
+                e["cost_type"] = CostTypeStars;
+                e["cost_amount"] = costAmount;
+                e["area_progress"] = areaProgress;
+            });
+        }
+
+        /// <summary>
+        /// An upgrade was bought and saved - call only once <c>DecorCatalog.TryBuy</c> has actually
+        /// written the purchase, never speculatively before it.
+        /// </summary>
+        public static void DecorationUpgradeClaimed(string areaId, string decorationId, int upgradeLevel, int costAmount, int areaProgress)
+        {
+            Record("decoration_upgrade_claimed", e =>
+            {
+                e["area_id"] = areaId ?? "unknown";
+                e["decoration_id"] = decorationId ?? "unknown";
+                e["upgrade_level"] = upgradeLevel;
+                e["player_level"] = CurrentLevelNumber();
+                e["cost_type"] = CostTypeStars;
+                e["cost_amount"] = costAmount;
+                e["area_progress"] = areaProgress;
+            });
+        }
+
+        /// <summary>Every item in a decoration area is now owned. Paired with the purchase that finished it, never fired on its own.</summary>
+        public static void DecorationAreaCompleted(string areaId, int areaProgress)
+        {
+            Record("decoration_area_completed", e =>
+            {
+                e["area_id"] = areaId ?? "unknown";
+                e["player_level"] = CurrentLevelNumber();
+                e["area_progress"] = areaProgress;
+            });
+        }
+
+        /// <summary>A buy attempt was declined for not enough stars (<c>DecorCatalog.TryBuy</c> returned false).</summary>
+        public static void DecorationUpgradeFailed(string areaId, string decorationId, int upgradeLevel, int costAmount, int areaProgress)
+        {
+            Record("decoration_upgrade_failed", e =>
+            {
+                e["area_id"] = areaId ?? "unknown";
+                e["decoration_id"] = decorationId ?? "unknown";
+                e["upgrade_level"] = upgradeLevel;
+                e["player_level"] = CurrentLevelNumber();
+                e["cost_type"] = CostTypeStars;
+                e["cost_amount"] = costAmount;
+                e["area_progress"] = areaProgress;
+            });
+        }
+
+        /// <summary>
+        /// PlayerPrefs namespace for one-time analytics flags - separate from any gameplay save key,
+        /// so this never touches <c>GameSetting</c>'s save/load or its cloud snapshot.
+        /// </summary>
+        private const string AvailableFlagPrefix = "analyticsDecorAvailableSeen_";
+
+        /// <summary>True the first time a decoration id is marked available; false (and already recorded) every time after, including across sessions.</summary>
+        private static bool MarkAvailableOnce(string decorationId)
+        {
+            if (string.IsNullOrEmpty(decorationId)) return false;
+            string key = AvailableFlagPrefix + decorationId;
+            if (PlayerPrefs.HasKey(key)) return false;
+            PlayerPrefs.SetInt(key, 1);
+            return true;
+        }
+
         /// <summary>An IAP was granted. Fires on the grant, not the order, so re-delivered orders do not count twice.</summary>
         public static void IapPurchased(string productId)
         {

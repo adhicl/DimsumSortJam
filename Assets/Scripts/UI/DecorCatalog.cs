@@ -101,13 +101,24 @@ namespace UI
             // so quitting at any point can neither lose it nor pay it twice: the area can only go
             // from unfinished to finished once, and only through here. The celebration is just the
             // show, played later on Home by DecorAreaButton.
-            if (area != null && !wasComplete && IsComplete(area, setting))
+            bool completesArea = area != null && !wasComplete && IsComplete(area, setting);
+            if (completesArea)
             {
                 setting.AddEveryPowerupUnsaved(AreaCompletePowerupBonus);
                 PendingAreaComplete = areaIndex;
             }
 
             setting.SaveData();
+
+            // Analytics only after the save above has gone through, so a dropped event never
+            // implies a purchase that did not actually land.
+            if (area != null)
+            {
+                string areaId = AreaId(areaIndex);
+                int progress = AreaProgressPercent(area, setting);
+                GameAnalytics.DecorationUpgradeClaimed(areaId, item.id, UpgradeLevelOf(area, item), item.cost, progress);
+                if (completesArea) GameAnalytics.DecorationAreaCompleted(areaId, progress);
+            }
 
             Changed?.Invoke();
             return true;
@@ -120,6 +131,22 @@ namespace UI
                 if (areas[i].items.Contains(item)) return i;
             }
             return -1;
+        }
+
+        /// <summary>Stable analytics id for an area, since <see cref="DecorArea"/> has no id of its own (only a display title).</summary>
+        public static string AreaId(int areaIndex) => $"area_{areaIndex + 1:00}";
+
+        /// <summary>Rounded percent of an area's items already owned, for analytics.</summary>
+        public static int AreaProgressPercent(DecorArea area, GameSetting setting)
+        {
+            if (area == null || area.items.Count == 0) return 0;
+            return Mathf.RoundToInt(100f * OwnedCount(area, setting) / area.items.Count);
+        }
+
+        /// <summary>1-based position of an item within its area, used as the analytics "upgrade_level".</summary>
+        public static int UpgradeLevelOf(DecorArea area, DecorItem item)
+        {
+            return area != null ? area.items.IndexOf(item) + 1 : 0;
         }
 
         // ------------------------------------------------------------ area complete bonus
