@@ -32,7 +32,7 @@ missing:
 - fix level 3 * and 2 *
 - fix level 4 *
 - fix first load to be faster *
-- fix disable powerup hint and ??? when they cannot be used
+- fix disable powerup hint and ??? when they cannot be used *
 - show how to use coin or make it so player will spend money for coin
 - update better end screen per level *
 - update the rest UI / panel *
@@ -42,13 +42,12 @@ missing:
 - add missing frozen size jajanan *
 - purchase coin in in game *
 - setup unlock decoration at home *
-- setup bonus on area clear
+- setup bonus on area clear *
 - use kawai hand icon *
 - remove in game gem buy *
 - the gem on in game is wrong *
 - change title image
-
-
+- setup analytic for decoration
 
 * = is fixed
 
