@@ -85,17 +85,61 @@ namespace UI
         /// charge records nothing and a double tap cannot buy twice. False if it is already
         /// owned or the player has too few stars.
         /// </summary>
-        public static bool TryBuy(DecorItem item, GameSetting setting)
+        public bool TryBuy(DecorItem item, GameSetting setting)
         {
             if (item == null || setting == null || setting.HasDecor(item.id)) return false;
             if (setting.totalStars < item.cost) return false;
 
+            int areaIndex = AreaIndexOf(item);
+            DecorArea area = areaIndex >= 0 ? areas[areaIndex] : null;
+            bool wasComplete = IsComplete(area, setting);
+
             setting.totalStars -= item.cost;
             setting.MarkDecorOwned(item.id);
+
+            // The purchase that finishes an area pays its bonus in the same save as the purchase,
+            // so quitting at any point can neither lose it nor pay it twice: the area can only go
+            // from unfinished to finished once, and only through here. The celebration is just the
+            // show, played later on Home by DecorAreaButton.
+            if (area != null && !wasComplete && IsComplete(area, setting))
+            {
+                setting.AddEveryPowerupUnsaved(AreaCompletePowerupBonus);
+                PendingAreaComplete = areaIndex;
+            }
+
             setting.SaveData();
 
             Changed?.Invoke();
             return true;
+        }
+
+        public int AreaIndexOf(DecorItem item)
+        {
+            for (int i = 0; i < areas.Count; i++)
+            {
+                if (areas[i].items.Contains(item)) return i;
+            }
+            return -1;
+        }
+
+        // ------------------------------------------------------------ area complete bonus
+
+        /// <summary>How many of each of the four power-ups finishing an area gives.</summary>
+        public const int AreaCompletePowerupBonus = 2;
+
+        /// <summary>
+        /// Index of an area finished (and already paid) whose celebration has not been shown yet,
+        /// or -1. Static so it survives leaving Home mid-reveal: the popup then plays on the next
+        /// visit. Not saved - if the app is closed first, the bonus is still in the save, only the
+        /// popup is missed.
+        /// </summary>
+        public static int PendingAreaComplete = -1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            PendingAreaComplete = -1;
+            Changed = null;
         }
     }
 }

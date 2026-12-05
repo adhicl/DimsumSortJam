@@ -1871,6 +1871,10 @@ namespace Controllers
         //do power up timer
         public void PowerUpTimerDown()
         {
+            // Refused before charging, like the match-driven ones: the top bar greys this button
+            // while the clock is frozen, and a second freeze bought now would end with the first.
+            if (isTimerPause) return;
+
             if (!TryUsePowerup(PowerupSlotTimer)) return;
 
             _soundController.PlayPowerUpClip();

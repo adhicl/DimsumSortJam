@@ -366,6 +366,7 @@ GameObject:
   - component: {fileID: 5290921536842691753}
   - component: {fileID: 1755550458324869173}
   - component: {fileID: 4321984045118147162}
+  - component: {fileID: 8673981376500553837}
   m_Layer: 5
   m_Name: Sign
   m_TagString: Untagged
@@ -462,6 +463,18 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!225 &8673981376500553837
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3511840343499438732}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 1
 --- !u!1 &3673335629760447797
 GameObject:
   m_ObjectHideFlags: 0
@@ -977,6 +990,7 @@ GameObject:
   - component: {fileID: 2789417253728562765}
   - component: {fileID: 9058853702859899387}
   - component: {fileID: 7766780516833289697}
+  - component: {fileID: 27219711480090302}
   m_Layer: 0
   m_Name: Game-Item-Amount
   m_TagString: Untagged
@@ -1096,6 +1110,18 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!225 &27219711480090302
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7222442748677676515}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &8123891493973931555
 GameObject:
   m_ObjectHideFlags: 0

@@ -1070,6 +1070,8 @@ MonoBehaviour:
   - {fileID: 3616369782707951367}
   - {fileID: 2152738126060629843}
   comingSoonSign: {fileID: 1367970188305526655}
+  chest: {fileID: 8787002386435688115}
+  areaCompletePopup: {fileID: 643974065671193021, guid: 3653c073a9f3f4b4ca8a4cffed0f729c, type: 3}
 --- !u!114 &3924507365009208777
 MonoBehaviour:
   m_ObjectHideFlags: 0

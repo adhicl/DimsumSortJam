@@ -444,6 +444,19 @@ namespace Commons
         }
 
         /// <summary>
+        /// Credits <paramref name="amount"/> of every power-up without saving, for a caller that
+        /// saves once for the whole transaction (see <c>DecorCatalog.TryBuy</c>).
+        /// </summary>
+        public void AddEveryPowerupUnsaved(int amount)
+        {
+            if (amount <= 0) return;
+            totalPowerup1 += amount;
+            totalPowerup2 += amount;
+            totalPowerup3 += amount;
+            totalPowerup4 += amount;
+        }
+
+        /// <summary>
         /// Spends one power-up from a slot, or reports that the player has none. Like
         /// <see cref="TrySpendGold"/> the check and the charge are a single call, so a double tap
         /// cannot spend two.

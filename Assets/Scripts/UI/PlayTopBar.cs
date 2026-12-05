@@ -114,6 +114,9 @@ namespace UI
         // cares what the board is holding.
         private static readonly bool[] NeedsMatch = { true, true, false, false };
 
+        // Array index of the timer slot (GameController.PowerupSlotTimer is 1-based).
+        private const int TimerIndex = GameController.PowerupSlotTimer - 1;
+
         // The counters and the "+" badges stay as the prefab authored them until the game says
         // otherwise, which is what keeps the first tutorial from opening a shop.
         private bool _countsVisible;
@@ -365,6 +368,11 @@ namespace UI
             // settled - including the slots the player is not mid-way through using.
             bool powerUpRunning = game != null && game.PowerupRunning;
 
+            // The timer power-up freezes the clock for a fixed spell. A second press inside that
+            // spell would be charged but buy nothing: the first freeze's own countdown still ends
+            // it on schedule.
+            bool timerFrozen = game != null && game.isTimerPause;
+
             for (int i = 0; i < _powerUpButtons.Length; i++)
             {
                 // The "+" badge sits on top of an empty slot and is a button in its own right, so
@@ -375,7 +383,8 @@ namespace UI
                 if (_powerUpButtons[i] == null) continue;
 
                 bool unlocked = gameSetting.currentLevel >= _minLevels[i];
-                bool usable = unlocked && levelRunning && !powerUpRunning && (!NeedsMatch[i] || hasMatch);
+                bool usable = unlocked && levelRunning && !powerUpRunning && (!NeedsMatch[i] || hasMatch)
+                              && !(i == TimerIndex && timerFrozen);
 
                 SetInteractable(_powerUpButtons[i], usable);
             }

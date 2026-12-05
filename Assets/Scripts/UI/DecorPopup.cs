@@ -225,7 +225,7 @@ namespace UI
             if (_busy) return;
             if (SoundController.Instance != null) SoundController.Instance.PlayButtonClickClip();
 
-            if (DecorCatalog.TryBuy(item, gameSetting))
+            if (catalog != null && catalog.TryBuy(item, gameSetting))
             {
                 PlayBought(item);
                 return;
