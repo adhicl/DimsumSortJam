@@ -27,7 +27,7 @@ namespace UI
         [SerializeField] private TextMeshProUGUI titleLabel;
         [SerializeField] private TextMeshProUGUI bodyLabel;
         [Tooltip("{0} is the area's name.")]
-        [SerializeField] private string bodyFormat = "You finished decorating <color=#E8457E>{0}</color>!\nHere's a thank-you gift:";
+        [SerializeField] private string bodyFormat = "<color=#E8457E>{0}</color> is finished!\nHere's a thank-you gift:";
 
         [Header("Chest")]
         [SerializeField] private RectTransform chest;

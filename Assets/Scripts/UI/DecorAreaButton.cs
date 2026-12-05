@@ -227,7 +227,7 @@ namespace UI
             // Shown once: cleared as it opens, so a second Home visit can't replay it.
             DecorCatalog.PendingAreaComplete = -1;
 
-            Popup opened = OpenAreaCompletePopup(area);
+            Popup opened = OpenAreaCompletePopup(areaIndex);
             if (opened != null)
             {
                 bool closed = false;
@@ -253,7 +253,7 @@ namespace UI
             if (group != null) group.blocksRaycasts = on;
         }
 
-        private Popup OpenAreaCompletePopup(DecorCatalog.DecorArea area)
+        private Popup OpenAreaCompletePopup(int areaIndex)
         {
             if (areaCompletePopup == null) return null;
             Canvas canvas = GetComponentInParent<Canvas>();
@@ -261,7 +261,8 @@ namespace UI
 
             AreaCompletePopup instance = Instantiate(areaCompletePopup, canvas.transform, false);
             instance.gameObject.SetActive(true);
-            instance.Setup(area.title, DecorCatalog.AreaCompletePowerupBonus);
+            // Named the way this button names it ("Area 1"), not by the catalog's title.
+            instance.Setup(string.Format(areaFormat, areaIndex + 1), DecorCatalog.AreaCompletePowerupBonus);
             var popup = instance.GetComponent<Popup>();
             if (popup != null) popup.Open();
             return popup;

@@ -1315,7 +1315,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI.AreaCompletePopup
   titleLabel: {fileID: 7478400780465092243}
   bodyLabel: {fileID: 1129571454261110154}
-  bodyFormat: 'You finished decorating <color=#E8457E>{0}</color>!
+  bodyFormat: '<color=#E8457E>{0}</color> is finished!
 
     Here''s a thank-you gift:'
   chest: {fileID: 3665410716515163823}
@@ -2280,7 +2280,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1965771595364356813, guid: 71932ae9a4ad449bd835b73721606d70, type: 3}
       propertyPath: m_text
-      value: 'You finished decorating <color=#E8457E>Warung Corner</color>!
+      value: '<color=#E8457E>Area 1</color> is finished!
 
         Here''s a thank-you gift:'
       objectReference: {fileID: 0}
