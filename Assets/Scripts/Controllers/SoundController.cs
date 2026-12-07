@@ -30,6 +30,9 @@ namespace Controllers
         public AudioClip[] loveClips;
         [Tooltip("Short ticks as a collection count goes up after a win, pitched up as the bar fills.")]
         public AudioClip[] fillTickClips;
+        [Tooltip("Played once as each jajanan's bar starts filling on the win screen's collection step. " +
+                 "Falls back to the fill ticks when unassigned.")]
+        public AudioClip collectionGainClip;
 
         [Header("Decor")]
         [Tooltip("A decor prop landing in the diorama. Falls back to a bubble.")]
@@ -156,6 +159,15 @@ namespace Controllers
             }
             _tickSource.pitch = Mathf.Lerp(0.9f, 1.6f, Mathf.Clamp01(fill));
             _tickSource.PlayOneShot(fillTickClips[Random.Range(0, fillTickClips.Length)]);
+        }
+
+        /// <summary>True when the collection bars have their own gain sound instead of ticks.</summary>
+        public bool HasCollectionGain => collectionGainClip != null;
+
+        /// <summary>The XP-style gain as a collection bar starts going up after a win.</summary>
+        public void PlayCollectionGain()
+        {
+            if (collectionGainClip != null) audioSource.PlayOneShot(collectionGainClip);
         }
 
         public void PlayDecorLand()

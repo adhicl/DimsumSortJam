@@ -92,9 +92,16 @@ namespace UI
                 seq.Append(rt.DOScale(1f, 0.3f).SetEase(Ease.OutBack));
                 seq.AppendCallback(() => view.ShowCount(before, target));
                 seq.AppendCallback(view.LockClaim);
+                // The gain sound once as the bar starts up; the old per-step ticks only when it is unassigned.
+                seq.AppendCallback(() =>
+                {
+                    var sound = SoundController.Instance;
+                    if (sound != null && sound.HasCollectionGain) sound.PlayCollectionGain();
+                });
                 seq.Append(view.AnimateCount(before, now, target, fillDuration, step =>
                 {
-                    if (SoundController.Instance != null) SoundController.Instance.PlayFillTick((float)step / target);
+                    var sound = SoundController.Instance;
+                    if (sound != null && !sound.HasCollectionGain) sound.PlayFillTick((float)step / target);
                 }));
                 float rowDone = delay + 0.3f + fillDuration;
 

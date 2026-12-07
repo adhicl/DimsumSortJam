@@ -79,6 +79,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: c20c42cc01dd2c1488526eec10130b26, type: 3}
   - {fileID: 8300000, guid: 258825578123919408df2995a6ecd9e2, type: 3}
   - {fileID: 8300000, guid: 20b0220d746fff648a6fb13d035d4dc2, type: 3}
+  collectionGainClip: {fileID: 8300000, guid: 70a5b5417ef9ae24dbd03280ee14a5dd, type: 3}
   decorLandClips:
   - {fileID: 8300000, guid: a86f00507714338459d5923049cff772, type: 3}
   - {fileID: 8300000, guid: 716d56ddde87b644e9c1821deca66ed7, type: 3}
